@@ -38,8 +38,8 @@ test('licensed art source sheets are the unchanged originals', () => {
 test('hero and small pigeon sprites have the expected pixel-exact sizes', () => {
   for (const file of ['hero-pigeon-dusk.png', 'hero-pigeon-fed.png', 'hero-pigeon-cosmic.png']) {
     const info = pngInfo(`assets/art/${file}`);
-    assert.equal(info.width, 528, `${file} holds 11 cells of 48 px`);
-    assert.equal(info.height, 64, `${file} holds Idle Stand and Idle Peck rows`);
+    assert.equal(info.width, 96, `${file} holds 3 cells of 32 px`);
+    assert.equal(info.height, 32, `${file} holds the right-facing side-view row`);
   }
   const small = pngInfo('assets/art/small-pigeon-dusk.png');
   assert.equal(small.width, 96);
@@ -58,6 +58,10 @@ test('art sprites are wired into the game and credited', () => {
   }
   assert.ok(art.includes('preloadPigeonArt'), 'sprites are preloaded before the first render');
   assert.ok(art.includes('spriteReady'), 'sprite drawing has a readiness check');
+
+  const script = read('scripts/recolor-art.mjs').toString();
+  assert.ok(script.includes("PIGEON_SRC = path.join(SRC, 'antumdeluge-pigeon.png')"), 'hero and small sprites come from the AntumDeluge sheet');
+  assert.ok(script.includes('PIGEON_HERO_ROW = 1'), 'hero sprite crops the right-facing side-view row');
 
   const credits = read('CREDITS.md').toString();
   for (const needle of [

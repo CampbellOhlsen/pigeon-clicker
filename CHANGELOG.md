@@ -2,6 +2,22 @@
 
 All notable changes to PIGEON CLICKER are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Classic Park Pigeon Hero (2026-12-31)
+
+### Changed
+
+- The hero pigeon (park, brand badge, stage portraits and evolution strip) now uses Option B, the Classic Park Pigeon: "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge), CC-BY 4.0. `assets/art/hero-pigeon-dusk.png`, `hero-pigeon-fed.png` and `hero-pigeon-cosmic.png` are now the right-facing side-view row (row 1: 3 cells of 32×32, 96×32) of the same source sheet the small park pigeons use, cropped and palette-swapped to the dusk, fed and cosmic colours.
+- The hero stays drawn at 2× pixel-exact. Its three walk frames make an idle shuffle; during a peck the walk frames freeze and the whole sprite lunges down in whole-pixel steps with the same `peckP` timing. Accessory anchors are fitted to the new head: compact sunglasses, fedora and crowns shifted onto the head, halo centred over the head, bandage on the wing, and the blink uses an eyelid line in the sprite eye colour. Accessories, cape, aura, peck timing, anchor, hitbox, shadow and evolution numbers are unchanged.
+- All item icons (`src/icons.js`), gameplay, saves, Live Scores, audio, layout and UI are unchanged. The earlier hero sheet "Bird" by rmazanek / inmenus (CC0 1.0) stays unchanged in `assets/art/source/` and in `CREDITS.md` as the earlier hero source (no longer drawn).
+- `scripts/recolor-art.mjs`: builds the hero sprites from AntumDeluge row 1 (three palettes) and still builds `small-pigeon-dusk.png` unchanged (same bytes). `CREDITS.md`, `README.md`, `AGENTS.md` and the in-game Settings credit line are updated.
+
+### Checks
+
+- `npm test`: 108 tests pass (including updated art asset checks for the 96×32 hero sheets and the AntumDeluge source). `npm run build`: passes, emits `dist/assets/index-ypiRKY-W.js` and `dist/assets/index-adOSZnSr.css`.
+- Rendered all 8 evolution stages (idle, peck, blink and every cosmetic) in the cloud browser from the real `src/art.js` code and fitted the accessory anchors to the new head.
+- Preview and production both serve the new build. Browser checks on production at 1440x900, 390x844, 844x390 and 320x568: zero console errors, zero failed requests, no horizontal overflow; the new hero renders in the park, brand badge and evolution strip. One Discord update posted with the 1440 px live screenshot.
+- Screenshots in `live-shots/` (`hero-live-1440.png`, `hero-live-390.png`, `hero-live-844.png`, `hero-live-320.png` and the preview shots).
+
 ## [Unreleased] — Name Card Heading Fix (2026-12-31)
 
 ### Fixed

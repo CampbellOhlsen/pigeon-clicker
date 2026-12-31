@@ -1,19 +1,19 @@
 // Build the licensed pixel-art sprites used by PIGEON CLICKER.
 //
-// Sources (unchanged bytes, kept in assets/art/source/):
-//   - "Bird" by rmazanek / inmenus, CC0 1.0
-//     https://opengameart.org/content/bird-2
-//     Source file: bird_v001_blue_and_yellow.png (528x256, 11x8 cells of 48x32)
+// Source (unchanged bytes, kept in assets/art/source/):
 //   - "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge),
 //     CC-BY 4.0. https://opengameart.org/content/pigeon-blue-bird-rework
 //     Source file: pigeon.png (96x128, 3x4 cells of 32x32)
 //
 // This script does only these changes:
-//   1. Crop the Bird sheet to its Idle Stand (row 2) and Idle Peck (row 3) rows.
-//   2. Swap its colours to the game's late-dusk, UI-matched palette.
-//   3. Swap the Pigeon sheet's colours to the same late-dusk palette.
+//   1. Crop the Pigeon sheet's right-facing side-view row (row 1) for the hero pigeon.
+//   2. Swap its colours to the game's late-dusk, fed and cosmic palettes.
+//   3. Swap the whole Pigeon sheet's colours to the late-dusk palette for the small pigeons.
 // No pixel is moved, scaled or redrawn. The 2x upscale for the hero pigeon happens
 // at draw time with image smoothing off (pixel-exact).
+//
+// The earlier hero source sheet ("Bird" by rmazanek / inmenus, CC0 1.0) stays
+// unchanged in assets/art/source/ but is no longer used by the game.
 //
 // Run: node scripts/recolor-art.mjs
 
@@ -149,152 +149,15 @@ function hex(r, g, b) {
 }
 
 // ---------------------------------------------------------------------------
-// Hero pigeon: Bird by rmazanek / inmenus (CC0 1.0)
-// ---------------------------------------------------------------------------
-
-const BIRD_SRC = path.join(SRC, 'rmazanek-bird_v001_blue_and_yellow.png');
-const BIRD_CELL = 48;
-const BIRD_ROWS = [2, 3]; // Idle Stand, Idle Peck
-
-const BIRD_PALETTES = {
-  // Late-dusk street colour: grey-blue body, lavender shadows and belly,
-  // UI gold rim on the wing streaks, warm gold beak and feet.
-  dusk: {
-    '91,110,225': hex(108, 124, 168), // body: grey-blue
-    '99,155,255': hex(150, 168, 208), // body light: crisp grey-blue highlight
-    '63,84,210': hex(74, 74, 120), // body shade: lavender-navy
-    '251,242,54': hex(255, 210, 63), // wing streaks: UI gold rim light
-    '255,247,81': hex(255, 241, 166), // streak highlight: UI gold light
-    '235,182,33': hex(154, 140, 210), // breast: lavender
-    '238,195,154': hex(240, 184, 92), // beak and feet: warm gold
-    '217,160,102': hex(184, 122, 40), // beak and feet shade: gold dark
-    '172,50,50': hex(124, 58, 88), // beak interior: plum
-    '0,0,0': hex(23, 19, 31), // eye and darkest lines: UI ink
-    '255,255,255': hex(255, 243, 214), // eye: UI cream highlight
-  },
-  // Well-fed and above: a richer blue-grey with a brighter lavender breast.
-  fed: {
-    '91,110,225': hex(108, 132, 184),
-    '99,155,255': hex(166, 190, 232),
-    '63,84,210': hex(60, 58, 104),
-    '251,242,54': hex(255, 210, 63),
-    '255,247,81': hex(255, 241, 166),
-    '235,182,33': hex(180, 168, 232),
-    '238,195,154': hex(255, 190, 95),
-    '217,160,102': hex(198, 138, 50),
-    '172,50,50': hex(140, 56, 106),
-    '0,0,0': hex(23, 19, 31),
-    '255,255,255': hex(255, 243, 214),
-  },
-  // Intergalactic Bread Emperor: the existing cosmic palette language.
-  cosmic: {
-    '91,110,225': hex(78, 76, 176),
-    '99,155,255': hex(119, 117, 230),
-    '63,84,210': hex(43, 42, 106),
-    '251,242,54': hex(255, 210, 63),
-    '255,247,81': hex(255, 241, 166),
-    '235,182,33': hex(185, 181, 255),
-    '238,195,154': hex(255, 211, 107),
-    '217,160,102': hex(176, 122, 45),
-    '172,50,50': hex(180, 77, 224),
-    '0,0,0': hex(19, 15, 45),
-    '255,255,255': hex(230, 251, 255),
-  },
-};
-
-function swapPixels(img, map) {
-  const out = Buffer.from(img.data);
-  const cache = new Map();
-  let unknown = 0;
-  for (let i = 0; i < out.length; i += 4) {
-    if (out[i + 3] === 0) continue;
-    const key = `${out[i]},${out[i + 1]},${out[i + 2]}`;
-    let target = cache.get(key);
-    if (target === undefined) {
-      const hexKey = map[key];
-      if (hexKey) target = hexKey;
-      else if (map.__greyRamp && out[i] === out[i + 1] && out[i + 1] === out[i + 2]) target = map.__greyRamp(out[i]);
-      else {
-        unknown += 1;
-        target = null;
-      }
-      cache.set(key, target);
-    }
-    if (target) {
-      out[i] = target[0];
-      out[i + 1] = target[1];
-      out[i + 2] = target[2];
-    }
-  }
-  return { img: { w: img.w, h: img.h, data: out }, unknown };
-}
-
-function buildHero() {
-  const bird = decodePNG(BIRD_SRC);
-  for (const [name, map] of Object.entries(BIRD_PALETTES)) {
-    const swapped = swapPixels(bird, map);
-    if (swapped.unknown) throw new Error(`Unmapped Bird colours (${name}): ${swapped.unknown}`);
-    const srcImg = swapped.img;
-    const cw = BIRD_CELL;
-    const ch = 32;
-    const cols = 11;
-    const rows = BIRD_ROWS.length;
-    const w = cw * cols;
-    const h = ch * rows;
-    const out = Buffer.alloc(w * h * 4);
-    for (let r = 0; r < rows; r += 1) {
-      for (let y = 0; y < ch; y += 1) {
-        for (let x = 0; x < w; x += 1) {
-          const so = ((BIRD_ROWS[r] * ch + y) * srcImg.w + x) * 4;
-          const d = ((r * ch + y) * w + x) * 4;
-          out[d] = srcImg.data[so];
-          out[d + 1] = srcImg.data[so + 1];
-          out[d + 2] = srcImg.data[so + 2];
-          out[d + 3] = srcImg.data[so + 3];
-        }
-      }
-    }
-    const file = path.join(OUT, `hero-pigeon-${name}.png`);
-    fs.writeFileSync(file, encodePNG(w, h, out));
-    console.log('wrote', path.relative(ROOT, file), w, h, fs.statSync(file).size, 'bytes');
-  }
-}
-
-// Eye centres (cell pixels) for the overlay anchors (sunglasses, crowns, hats,
-// halo and blink). The cream eye pixels are unique to the eye in the Bird sheet.
-function buildHeroEyeTable() {
-  const bird = decodePNG(BIRD_SRC);
-  const cw = BIRD_CELL;
-  const ch = 32;
-  const table = [];
-  for (let r = 0; r < BIRD_ROWS.length; r += 1) {
-    const row = [];
-    for (let c = 0; c < 11; c += 1) {
-      let sx = 0;
-      let sy = 0;
-      let n = 0;
-      for (let y = 0; y < ch; y += 1) {
-        for (let x = 0; x < cw; x += 1) {
-          const o = ((BIRD_ROWS[r] * ch + y) * bird.w + c * cw + x) * 4;
-          if (bird.data[o + 3] > 0 && bird.data[o] === 255 && bird.data[o + 1] === 255 && bird.data[o + 2] === 255) {
-            sx += x;
-            sy += y;
-            n += 1;
-          }
-        }
-      }
-      row.push(n ? [Number(((sx / n) + 0.5).toFixed(2)), Number(((sy / n) + 0.5).toFixed(2))] : null);
-    }
-    table.push(row);
-  }
-  console.log('HERO_EYE =', JSON.stringify(table));
-}
-
-// ---------------------------------------------------------------------------
-// Small pigeons: Pigeon (Blue Bird Rework) by AntumDeluge (CC-BY 4.0)
+// Pigeon (Blue Bird Rework) by Onno Timmerman (Enquest) & Jordan Irwin
+// (AntumDeluge), CC-BY 4.0. Used by the hero pigeon (row 1, right-facing side
+// view) and by the small park pigeons (all rows).
 // ---------------------------------------------------------------------------
 
 const PIGEON_SRC = path.join(SRC, 'antumdeluge-pigeon.png');
+const PIGEON_CELL = 32;
+const PIGEON_COLS = 3;
+const PIGEON_HERO_ROW = 1; // right-facing side view, three walk frames
 
 // Blue-grey ramp for the grey pixels, lavender for the purple, teal-mint for the
 // green neck, warm gold for the beak, feet and the gold rim light.
@@ -340,6 +203,177 @@ function greyRamp(v) {
   return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
 }
 
+// Hero palettes: the same late-dusk colours as the small pigeons, plus the
+// well-fed and cosmic colours the hero uses from stage 1 and stage 7.
+const HERO_PALETTES = {
+  dusk: {
+    map: { ...PIGEON_MAP, __greyRamp: greyRamp },
+  },
+  // Well-fed and above: brighter blue-grey, brighter lavender and mint, brighter gold.
+  fed: {
+    map: {
+      '221,221,221': hex(214, 224, 244),
+      '196,196,196': hex(184, 199, 232),
+      '179,179,179': hex(162, 178, 218),
+      '162,162,162': hex(148, 164, 204),
+      '159,159,159': hex(144, 160, 200),
+      '156,156,156': hex(140, 156, 196),
+      '150,150,150': hex(132, 148, 188),
+      '142,142,142': hex(122, 138, 180),
+      '133,133,133': hex(109, 125, 168),
+      '130,130,130': hex(105, 121, 164),
+      '128,128,128': hex(102, 118, 161),
+      '127,127,127': hex(100, 116, 159),
+      '113,113,113': hex(88, 102, 148),
+      '111,111,111': hex(85, 99, 144),
+      '97,97,97': hex(70, 80, 126),
+      '85,85,85': hex(58, 64, 108),
+      '128,115,147': hex(190, 166, 244),
+      '111,97,130': hex(140, 120, 208),
+      '11,173,125': hex(134, 240, 208),
+      '12,196,142': hex(176, 248, 228),
+      '10,156,113': hex(98, 200, 184),
+      '221,115,62': hex(255, 194, 98),
+      '198,115,62': hex(234, 150, 56),
+      '198,80,51': hex(255, 122, 108),
+      '170,43,43': hex(234, 82, 92),
+      '125,50,32': hex(116, 66, 36),
+      '85,49,27': hex(78, 46, 30),
+      '26,26,26': hex(23, 19, 31),
+      '0,0,0': hex(23, 19, 31),
+      '176,176,176': hex(160, 176, 216),
+      '255,255,255': hex(255, 243, 214),
+      __greyRamp: (v) => {
+        const t = Math.max(0, Math.min(1, (v - 60) / 165));
+        return [0, 1, 2].map((i) => Math.round([58, 64, 108][i] + ([214, 224, 244][i] - [58, 64, 108][i]) * t));
+      },
+    },
+  },
+  // Intergalactic Bread Emperor: the existing cosmic palette language.
+  cosmic: {
+    map: {
+      '221,221,221': hex(162, 160, 248),
+      '196,196,196': hex(140, 138, 236),
+      '179,179,179': hex(122, 120, 224),
+      '162,162,162': hex(108, 106, 212),
+      '159,159,159': hex(105, 103, 208),
+      '156,156,156': hex(102, 100, 204),
+      '150,150,150': hex(96, 94, 198),
+      '142,142,142': hex(86, 84, 188),
+      '133,133,133': hex(74, 72, 176),
+      '130,130,130': hex(71, 69, 172),
+      '128,128,128': hex(69, 67, 170),
+      '127,127,127': hex(68, 66, 168),
+      '113,113,113': hex(56, 54, 150),
+      '111,111,111': hex(54, 52, 148),
+      '97,97,97': hex(42, 40, 126),
+      '85,85,85': hex(32, 30, 104),
+      '128,115,147': hex(255, 142, 226),
+      '111,97,130': hex(176, 96, 236),
+      '11,173,125': hex(123, 220, 255),
+      '12,196,142': hex(198, 244, 255),
+      '10,156,113': hex(100, 190, 240),
+      '221,115,62': hex(255, 214, 112),
+      '198,115,62': hex(206, 138, 58),
+      '198,80,51': hex(255, 134, 172),
+      '170,43,43': hex(220, 92, 208),
+      '125,50,32': hex(118, 76, 178),
+      '85,49,27': hex(74, 46, 126),
+      '26,26,26': hex(19, 15, 45),
+      '0,0,0': hex(19, 15, 45),
+      '176,176,176': hex(150, 148, 242),
+      '255,255,255': hex(230, 251, 255),
+      __greyRamp: (v) => {
+        const t = Math.max(0, Math.min(1, (v - 60) / 165));
+        return [0, 1, 2].map((i) => Math.round([32, 30, 104][i] + ([162, 160, 248][i] - [32, 30, 104][i]) * t));
+      },
+    },
+  },
+};
+
+function swapPixels(img, map) {
+  const out = Buffer.from(img.data);
+  const cache = new Map();
+  let unknown = 0;
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    const key = `${out[i]},${out[i + 1]},${out[i + 2]}`;
+    let target = cache.get(key);
+    if (target === undefined) {
+      const hexKey = map[key];
+      if (hexKey) target = hexKey;
+      else if (map.__greyRamp && out[i] === out[i + 1] && out[i + 1] === out[i + 2]) target = map.__greyRamp(out[i]);
+      else {
+        unknown += 1;
+        target = null;
+      }
+      cache.set(key, target);
+    }
+    if (target) {
+      out[i] = target[0];
+      out[i + 1] = target[1];
+      out[i + 2] = target[2];
+    }
+  }
+  return { img: { w: img.w, h: img.h, data: out }, unknown };
+}
+
+// Hero sheet: the right-facing side-view row (row 1) cropped to three 32x32
+// cells, palette-swapped to dusk, fed and cosmic. No pixel is moved or redrawn.
+function buildHero() {
+  const pigeon = decodePNG(PIGEON_SRC);
+  for (const [name, { map }] of Object.entries(HERO_PALETTES)) {
+    const swapped = swapPixels(pigeon, map);
+    if (swapped.unknown) throw new Error(`Unmapped Pigeon colours (${name}): ${swapped.unknown}`);
+    const srcImg = swapped.img;
+    const cw = PIGEON_CELL;
+    const ch = PIGEON_CELL;
+    const w = cw * PIGEON_COLS;
+    const h = ch;
+    const out = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < ch; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const so = ((PIGEON_HERO_ROW * ch + y) * srcImg.w + x) * 4;
+        const d = (y * w + x) * 4;
+        out[d] = srcImg.data[so];
+        out[d + 1] = srcImg.data[so + 1];
+        out[d + 2] = srcImg.data[so + 2];
+        out[d + 3] = srcImg.data[so + 3];
+      }
+    }
+    const file = path.join(OUT, `hero-pigeon-${name}.png`);
+    fs.writeFileSync(file, encodePNG(w, h, out));
+    console.log('wrote', path.relative(ROOT, file), w, h, fs.statSync(file).size, 'bytes');
+  }
+}
+
+// Eye centres (cell pixels) for the overlay anchors (sunglasses, crowns, hats,
+// halo and blink). The cream eye pixel is the only white pixel in each frame.
+function buildHeroEyeTable() {
+  const pigeon = decodePNG(PIGEON_SRC);
+  const cw = PIGEON_CELL;
+  const ch = PIGEON_CELL;
+  const row = [];
+  for (let c = 0; c < PIGEON_COLS; c += 1) {
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (let y = 0; y < ch; y += 1) {
+      for (let x = 0; x < cw; x += 1) {
+        const o = ((PIGEON_HERO_ROW * ch + y) * pigeon.w + c * cw + x) * 4;
+        if (pigeon.data[o + 3] > 0 && pigeon.data[o] === 255 && pigeon.data[o + 1] === 255 && pigeon.data[o + 2] === 255) {
+          sx += x;
+          sy += y;
+          n += 1;
+        }
+      }
+    }
+    row.push(n ? [Number(((sx / n) + 0.5).toFixed(2)), Number(((sy / n) + 0.5).toFixed(2))] : null);
+  }
+  console.log('HERO_EYE =', JSON.stringify([row]));
+}
+
+// Small pigeons: the full sheet in the dusk colours.
 function buildSmall() {
   const pigeon = decodePNG(PIGEON_SRC);
   const map = { ...PIGEON_MAP, __greyRamp: greyRamp };

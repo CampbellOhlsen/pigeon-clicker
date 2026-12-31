@@ -47,32 +47,35 @@ PIGEON CLICKER's hero pigeon and its small park pigeons are real, hand-made pixe
 
 ### Hero pigeon
 
-**"Bird"** — rmazanek (inmenus)
-
-- Licence: [CC0 1.0 Universal (public domain dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
-- Source page: <https://opengameart.org/content/bird-2> (also <https://inmenus.itch.io/bird>)
-- Original file: `assets/art/source/rmazanek-bird_v001_blue_and_yellow.png` — 528×256, 11×8 cells of 48×32, 18,727 bytes, SHA-256 `a33f9c6e6daeb6580386c0341655b8c8b880e742ca61ccb0d9bf5c11ade050b7`. Bytes unchanged (downloaded from <https://opengameart.org/sites/default/files/bird_v001_blue_and_yellow.png>).
-- Files used by the game: `assets/art/hero-pigeon-dusk.png`, `assets/art/hero-pigeon-fed.png`, `assets/art/hero-pigeon-cosmic.png` — 528×64 each, 11×2 cells: Idle Stand and Idle Peck.
-- Changes (modification): cropped to the Idle Stand (row 2) and Idle Peck (row 3) animation rows, then palette swap only:
-  - blue body → grey-blue (`#6c7ca8`; fed `#6c84b8`; cosmic `#4e4cb0`), light blue → crisp light grey-blue (`#96a8d0`; fed `#a6bee8`; cosmic `#7775e6`), dark blue → lavender-navy shadows (`#4a4a78`; fed `#3c3a68`; cosmic `#2b2a6a`)
-  - yellow wing streaks → UI gold rim light (`#ffd23f`) and UI gold highlight (`#fff1a6`)
-  - golden breast → lavender (`#9a8cd2`; fed `#b4a8e8`; cosmic `#b9b5ff`)
-  - beak and feet → warm gold (`#f0b85c` / `#b87a28`), eye white → UI cream (`#fff3d6`), dark lines → UI ink (`#17131f`)
-  - the exact per-colour map is in `scripts/recolor-art.mjs`.
-- In the game: drawn at 2× with image smoothing off (pixel-exact). Idle Stand frames cycle for the idle and blink stays procedural; Idle Peck frames follow the existing peck timing (`peckP`).
-- Credit: **"Bird" by rmazanek / inmenus** (CC0 1.0; credit is not required by the licence, given with thanks).
-
-### Small pigeons (Pigeon Friends and Pigeon Army)
-
 **"Pigeon (Blue Bird Rework)"** — Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge)
 
 - Licence: [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) (the source page also offers CC-BY 3.0 and OGA-BY 3.0; PIGEON CLICKER uses CC-BY 4.0)
 - Source page: <https://opengameart.org/content/pigeon-blue-bird-rework>
 - Original file: `assets/art/source/antumdeluge-pigeon.png` — 96×128, 3×4 cells of 32×32, 1,201 bytes, SHA-256 `fd0f43089a24cbaef92112ddf590c8e928632e6b61d72930980b5e6c34fcc0b7`. Bytes unchanged (downloaded from <https://opengameart.org/sites/default/files/pigeon.png>).
-- File used by the game: `assets/art/small-pigeon-dusk.png` — 96×128.
+- Files used by the game: `assets/art/hero-pigeon-dusk.png`, `assets/art/hero-pigeon-fed.png`, `assets/art/hero-pigeon-cosmic.png` — 96×32 each, 3×1 cells of 32×32: the right-facing side-view row (row 1), a three-frame walk cycle.
+- Changes (modification): cropped to the right-facing side-view row (row 1) and palette swap only. The dusk colours match the small pigeons below; well-fed and above uses a brighter blue-grey, lavender and mint palette; the cosmic form uses the existing cosmic palette language. The exact per-colour maps are in `scripts/recolor-art.mjs`.
+- In the game: drawn at 2× with image smoothing off (pixel-exact). The three walk frames make an idle shuffle; during a peck (`peckP`) the walk frames freeze and the whole sprite lunges down in whole-pixel steps with the same timing; the blink stays procedural. Accessories (sunglasses, fedora, crowns, halo, tie, chain, scarf, diamond, aura) follow the sprite's head per frame.
+- Credit: **"Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge)**, licensed CC-BY 4.0, modified (cropped and palette swap), source: <https://opengameart.org/content/pigeon-blue-bird-rework>.
+
+### Small pigeons (Pigeon Friends and Pigeon Army)
+
+**"Pigeon (Blue Bird Rework)"** — Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge)
+
+- Licence: [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Source page and original file: the same `assets/art/source/antumdeluge-pigeon.png` sheet as the hero pigeon above (unchanged bytes, same SHA-256).
+- File used by the game: `assets/art/small-pigeon-dusk.png` — 96×128 (the whole sheet).
 - Changes (modification): palette swap only, to match the dusk park: greys → blue-grey/lavender ramp, purple-grey wing bar → lavender, green neck → UI mint/teal (`#6fe3c0`, `#58b9a8`), orange feet and beak → warm gold, reds → UI coral/red, whites → UI cream, blacks → UI ink. No pixel moved or redrawn. Exact map in `scripts/recolor-art.mjs`.
 - In the game: right-facing side view (row 1) drawn at 1×, pixel-exact. Its three frames make a small shuffle in place; the existing helmet and scarf overlays stay on top.
 - Credit: **"Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge)**, licensed CC-BY 4.0, modified (palette swap), source: <https://opengameart.org/content/pigeon-blue-bird-rework>.
+
+### Earlier hero source (no longer drawn by the game)
+
+**"Bird"** — rmazanek (inmenus)
+
+- Licence: [CC0 1.0 Universal (public domain dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
+- Source page: <https://opengameart.org/content/bird-2> (also <https://inmenus.itch.io/bird>)
+- Original file: `assets/art/source/rmazanek-bird_v001_blue_and_yellow.png` — 528×256, 11×8 cells of 48×32, 18,727 bytes, SHA-256 `a33f9c6e6daeb6580386c0341655b8c8b880e742ca61ccb0d9bf5c11ade050b7`. Bytes unchanged (downloaded from <https://opengameart.org/sites/default/files/bird_v001_blue_and_yellow.png>).
+- This sheet was the hero pigeon in earlier builds. It stays in `assets/art/source/` and is credited with thanks, but the game no longer draws it.
 
 ### Drawn in code (kept)
 

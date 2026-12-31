@@ -16,10 +16,11 @@ export function isPigeonHit(x, y) {
 
 // ---------------------------------------------------------------------------
 // Licensed pixel-art sprites (see CREDITS.md)
-//   Hero pigeon: "Bird" by rmazanek / inmenus, CC0 1.0. Cropped to Idle Stand
-//   and Idle Peck and palette-swapped to the dusk, fed and cosmic colours.
-//   Small pigeons: "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) &
-//   Jordan Irwin (AntumDeluge), CC-BY 4.0, palette-swapped to the dusk colours.
+//   Hero pigeon and small pigeons: "Pigeon (Blue Bird Rework)" by Onno
+//   Timmerman (Enquest) & Jordan Irwin (AntumDeluge), CC-BY 4.0. The hero uses
+//   the right-facing side-view row (row 1), cropped and palette-swapped to the
+//   dusk, fed and cosmic colours; the small pigeons use the whole sheet in the
+//   dusk colours.
 // If a sprite has not loaded, the code-drawn pigeon below is used instead.
 // ---------------------------------------------------------------------------
 
@@ -59,38 +60,29 @@ export function preloadPigeonArt() {
   ).then(() => undefined);
 }
 
-// Hero sheet: 11 columns of 48x32 cells. Row 0 is Idle Stand (9 frames),
-// row 1 is Idle Peck (8 frames). Drawn at 2x, pixel-exact, with the cell
-// origin placed so the pigeon sits where the old code-drawn pigeon sat.
-const HERO_CELL_W = 48;
+// Hero sheet: 3 columns of 32x32 cells, the right-facing side-view row of the
+// AntumDeluge source (three-frame walk cycle). Drawn at 2x, pixel-exact, with
+// the cell origin placed so the pigeon sits where the old code-drawn pigeon sat.
+const HERO_CELL_W = 32;
 const HERO_CELL_H = 32;
 const HERO_SCALE = 2;
-const HERO_ORIGIN_X = 24;
-const HERO_STAND_FRAMES = 9;
+const HERO_ORIGIN_X = 16;
+const HERO_STAND_FRAMES = 3;
 
 // Eye centres (cell pixels) used to keep sunglasses, crowns, hats, the halo
 // and the blink aligned with the head in each frame.
-const HERO_EYE = [
-  [
-    [32.42, 7.75], [32.42, 7.75], [32.42, 9.75], [32.42, 9.75], [34.3, 11.1],
-    [34.3, 11.1], [32.42, 9.75], [32.42, 9.75], null, null, null,
-  ],
-  [
-    [32.42, 7.75], [34.3, 11.1], [37.4, 14.0], [37.2, 22.9], [37.4, 14.0],
-    [39.2, 23.9], [37.4, 14.0], [34.3, 11.1], null, null, null,
-  ],
-];
+const HERO_EYE = [[[29.5, 11.5], [26.5, 9.5], [29.5, 11.5]]];
 
 function heroFrame(time, peck) {
   if (peck >= 0.1) {
-    if (peck >= 0.9) return { row: 1, col: 3 };
-    if (peck >= 0.7) return { row: 1, col: 4 };
-    if (peck >= 0.45) return { row: 1, col: 5 };
-    if (peck >= 0.25) return { row: 1, col: 6 };
-    return { row: 1, col: 7 };
+    // The source sheet has no peck frames: the walk frames freeze and the
+    // whole sprite lunges down in whole-pixel steps with the existing peck
+    // timing (`peckP`).
+    const col = peck >= 0.45 ? 0 : peck >= 0.25 ? 2 : 1;
+    return { row: 0, col, dip: Math.round(peck * 4) };
   }
   const f = ((Math.floor(time * 3.2) % HERO_STAND_FRAMES) + HERO_STAND_FRAMES) % HERO_STAND_FRAMES;
-  return { row: 0, col: f };
+  return { row: 0, col: f, dip: 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -343,22 +335,26 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
   const headR = stage === 0 ? 9 : 10;
   const neckHalf = stage === 0 ? 4 : 5;
 
+  // Sprite frame and peck dip (whole screen pixels, so the sprite stays
+  // pixel-exact). Everything anchored to the body moves with it.
+  const frame = useSprite ? heroFrame(time, peck) : null;
+  const spriteDip = useSprite ? frame.dip * HERO_SCALE : 0;
+
   const idleBob = Math.round(Math.sin(time * 2.2) * 0.55);
   const peckBody = Math.round(peck * 2);
-  const bodyDy = idleBob + peckBody;
+  const bodyDy = idleBob + peckBody + spriteDip;
   const bodyCy = -13 - bodyRy + bodyDy;
   const tailDy = Math.round(Math.sin(time * 2.8 + 0.4) * 0.8 - 3 * peck);
 
   // Head anchor for the accessories. With the licensed sprite it follows the
   // eye of the current frame, so sunglasses, hats, crowns and the halo stay on
   // the head through idle and peck frames.
-  const frame = useSprite ? heroFrame(time, peck) : null;
   let hx;
   let hy;
   if (useSprite) {
     const eye = HERO_EYE[frame.row][frame.col] || HERO_EYE[0][0];
     hx = Math.round(eye[0] * HERO_SCALE - HERO_ORIGIN_X * HERO_SCALE - 4);
-    hy = Math.round(eye[1] * HERO_SCALE - HERO_CELL_H * HERO_SCALE + 4);
+    hy = Math.round(eye[1] * HERO_SCALE - HERO_CELL_H * HERO_SCALE + 4) + spriteDip;
   } else {
     const headBaseCx = stage === 0 ? 14 : 15;
     const headBaseCy = -13 - bodyRy - (stage === 0 ? 13 : 15);
@@ -427,7 +423,7 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
       HERO_CELL_W,
       HERO_CELL_H,
       -HERO_ORIGIN_X * HERO_SCALE,
-      -HERO_CELL_H * HERO_SCALE,
+      -HERO_CELL_H * HERO_SCALE + spriteDip,
       HERO_CELL_W * HERO_SCALE,
       HERO_CELL_H * HERO_SCALE
     );
@@ -452,8 +448,8 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
 
   if (stage === 0) {
     // Scruffy little bandage on the wing.
-    const wcX = useSprite ? -12 : -8;
-    const wcY = useSprite ? bodyCy - 2 : bodyCy + 1;
+    const wcX = useSprite ? -7 : -8;
+    const wcY = useSprite ? bodyCy - 1 : bodyCy + 1;
     P(ctx, wcX, wcY - 3, 8, 5, '#6e3d20');
     P(ctx, wcX + 1, wcY - 2, 6, 3, '#e8c48a');
     P(ctx, wcX + 3, wcY - 2, 1, 3, '#c88a24');
@@ -498,10 +494,8 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
 
   // Blink (stages without sunglasses): draw a quick eyelid over the sprite eye.
   if (useSprite && blink && !(stage >= 4)) {
-    ellipse(ctx, ex, ey, 6, 4, pal.head);
-    ellipse(ctx, ex - 1, ey - 1, 4, 2, pal.headLight);
-    P(ctx, ex - 4, ey, 8, 1, pal.outline);
-    P(ctx, ex - 2, ey + 1, 5, 1, pal.head);
+    P(ctx, ex - 1, ey - 2, 3, 2, pal.head);
+    P(ctx, ex - 2, ey - 2, 5, 1, pal.outline);
   }
 
   // Sunglasses (Rich and above).
@@ -510,6 +504,18 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
     const lens = cosmic ? '#49e9ff' : '#26233b';
     const shine = cosmic ? '#fff3d6' : '#8f8bd9';
     const arm = cosmic ? '#ff9edb' : '#15121d';
+    if (useSprite) {
+      // Compact pair fitted to the chunky side-view head.
+      P(ctx, hx - 9, hy - 6, 8, 2, arm);
+      P(ctx, hx - 2, hy - 6, 9, 6, frameCol);
+      P(ctx, hx - 1, hy - 5, 7, 4, lens);
+      P(ctx, hx, hy - 5, 2, 1, shine);
+      P(ctx, hx + 3, hy - 3, 2, 1, shine);
+      if (cosmic) {
+        P(ctx, hx, hy - 4, 1, 1, '#fff8dc');
+        P(ctx, hx + 4, hy - 4, 1, 1, '#fff8dc');
+      }
+    } else {
     P(ctx, hx - headR + 1, hy - 4, 7, 2, frameCol);
     P(ctx, hx - 1, hy - 6, 9, 6, frameCol);
     P(ctx, hx, hy - 5, 7, 4, lens);
@@ -524,13 +530,15 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
       P(ctx, hx + 2, hy - 3, 1, 1, '#fff8dc');
       P(ctx, hx + 13, hy - 3, 1, 1, '#fff8dc');
     }
+    }
   }
 
   // Mafia fedora (stage 5 only; the Royal crown replaces it).
   if (stage === 5) {
+    const fx = hx - (useSprite ? 5 : 0);
     for (let i = 0; i <= 9; i += 1) {
       const w = 14 + i;
-      const x = hx + 2 - Math.floor(w / 2);
+      const x = fx + 2 - Math.floor(w / 2);
       const y = hy - 24 + i + hatDy;
       P(ctx, x - 1, y, w + 2, 1, OUT);
       P(ctx, x, y, w, 1, '#342d43');
@@ -541,75 +549,76 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
         P(ctx, x + 2, y, Math.max(3, w - 10), 1, '#f07076');
       }
     }
-    P(ctx, hx - 13, hy - 14 + hatDy, 30, 4, OUT);
-    P(ctx, hx - 12, hy - 13 + hatDy, 28, 2, '#2c2739');
-    P(ctx, hx - 9, hy - 13 + hatDy, 17, 1, '#4b425d');
-    P(ctx, hx + 14, hy - 15 + hatDy, 4, 3, OUT);
-    P(ctx, hx + 15, hy - 14 + hatDy, 2, 1, '#3b334c');
+    P(ctx, fx - 13, hy - 14 + hatDy, 30, 4, OUT);
+    P(ctx, fx - 12, hy - 13 + hatDy, 28, 2, '#2c2739');
+    P(ctx, fx - 9, hy - 13 + hatDy, 17, 1, '#4b425d');
+    P(ctx, fx + 14, hy - 15 + hatDy, 4, 3, OUT);
+    P(ctx, fx + 15, hy - 14 + hatDy, 2, 1, '#3b334c');
   }
 
   // Royal crown and Imperial Star Crown.
   if (stage >= 6) {
+    const cx = hx - (useSprite ? 5 : 0);
     if (!cosmic) {
       // Spikes behind the band.
-      P(ctx, hx - 7, hy - 21 + hatDy, 5, 9, OUT);
-      P(ctx, hx - 6, hy - 20 + hatDy, 3, 8, GOLD);
-      P(ctx, hx - 6, hy - 19 + hatDy, 1, 5, GOLD_LIGHT);
-      P(ctx, hx + 5, hy - 21 + hatDy, 5, 9, OUT);
-      P(ctx, hx + 6, hy - 20 + hatDy, 3, 8, GOLD);
-      P(ctx, hx + 6, hy - 19 + hatDy, 1, 5, GOLD_LIGHT);
-      P(ctx, hx - 1, hy - 27 + hatDy, 6, 15, OUT);
-      P(ctx, hx, hy - 26 + hatDy, 4, 14, GOLD);
-      P(ctx, hx, hy - 25 + hatDy, 1, 9, GOLD_LIGHT);
-      P(ctx, hx + 1, hy - 28 + hatDy, 3, 3, OUT);
-      P(ctx, hx + 1, hy - 28 + hatDy, 2, 2, GOLD_LIGHT);
-      P(ctx, hx - 6, hy - 22 + hatDy, 2, 2, OUT);
-      P(ctx, hx - 6, hy - 22 + hatDy, 1, 1, GOLD_LIGHT);
-      P(ctx, hx + 6, hy - 22 + hatDy, 2, 2, OUT);
-      P(ctx, hx + 6, hy - 22 + hatDy, 1, 1, GOLD_LIGHT);
+      P(ctx, cx - 7, hy - 21 + hatDy, 5, 9, OUT);
+      P(ctx, cx - 6, hy - 20 + hatDy, 3, 8, GOLD);
+      P(ctx, cx - 6, hy - 19 + hatDy, 1, 5, GOLD_LIGHT);
+      P(ctx, cx + 5, hy - 21 + hatDy, 5, 9, OUT);
+      P(ctx, cx + 6, hy - 20 + hatDy, 3, 8, GOLD);
+      P(ctx, cx + 6, hy - 19 + hatDy, 1, 5, GOLD_LIGHT);
+      P(ctx, cx - 1, hy - 27 + hatDy, 6, 15, OUT);
+      P(ctx, cx, hy - 26 + hatDy, 4, 14, GOLD);
+      P(ctx, cx, hy - 25 + hatDy, 1, 9, GOLD_LIGHT);
+      P(ctx, cx + 1, hy - 28 + hatDy, 3, 3, OUT);
+      P(ctx, cx + 1, hy - 28 + hatDy, 2, 2, GOLD_LIGHT);
+      P(ctx, cx - 6, hy - 22 + hatDy, 2, 2, OUT);
+      P(ctx, cx - 6, hy - 22 + hatDy, 1, 1, GOLD_LIGHT);
+      P(ctx, cx + 6, hy - 22 + hatDy, 2, 2, OUT);
+      P(ctx, cx + 6, hy - 22 + hatDy, 1, 1, GOLD_LIGHT);
       // Band.
-      P(ctx, hx - 8, hy - 14 + hatDy, 20, 8, GOLD_OUT);
-      P(ctx, hx - 7, hy - 13 + hatDy, 18, 6, GOLD);
-      P(ctx, hx - 6, hy - 13 + hatDy, 14, 1, GOLD_LIGHT);
-      P(ctx, hx - 7, hy - 10 + hatDy, 18, 1, '#d99b22');
-      P(ctx, hx - 4, hy - 11 + hatDy, 3, 3, '#ef4f6a');
-      P(ctx, hx - 4, hy - 11 + hatDy, 1, 1, '#ffb3c0');
-      P(ctx, hx + 1, hy - 12 + hatDy, 4, 4, '#4bd8ff');
-      P(ctx, hx + 2, hy - 11 + hatDy, 2, 2, '#c6f8ff');
-      P(ctx, hx + 7, hy - 11 + hatDy, 2, 2, '#8dff9b');
+      P(ctx, cx - 8, hy - 14 + hatDy, 20, 8, GOLD_OUT);
+      P(ctx, cx - 7, hy - 13 + hatDy, 18, 6, GOLD);
+      P(ctx, cx - 6, hy - 13 + hatDy, 14, 1, GOLD_LIGHT);
+      P(ctx, cx - 7, hy - 10 + hatDy, 18, 1, '#d99b22');
+      P(ctx, cx - 4, hy - 11 + hatDy, 3, 3, '#ef4f6a');
+      P(ctx, cx - 4, hy - 11 + hatDy, 1, 1, '#ffb3c0');
+      P(ctx, cx + 1, hy - 12 + hatDy, 4, 4, '#4bd8ff');
+      P(ctx, cx + 2, hy - 11 + hatDy, 2, 2, '#c6f8ff');
+      P(ctx, cx + 7, hy - 11 + hatDy, 2, 2, '#8dff9b');
     } else {
       // Imperial Star Crown: taller, neon-edged and orbited by stardust.
-      P(ctx, hx - 8, hy - 24 + hatDy, 6, 12, '#2a1f5c');
-      P(ctx, hx - 7, hy - 23 + hatDy, 4, 11, '#ffe066');
-      P(ctx, hx - 7, hy - 22 + hatDy, 1, 7, '#fff8dc');
-      P(ctx, hx + 6, hy - 24 + hatDy, 6, 12, '#2a1f5c');
-      P(ctx, hx + 7, hy - 23 + hatDy, 4, 11, '#ffe066');
-      P(ctx, hx + 7, hy - 22 + hatDy, 1, 7, '#fff8dc');
-      P(ctx, hx - 2, hy - 30 + hatDy, 7, 18, '#2a1f5c');
-      P(ctx, hx - 1, hy - 29 + hatDy, 5, 17, '#ffd23f');
-      P(ctx, hx - 1, hy - 28 + hatDy, 1, 12, '#fff8dc');
-      P(ctx, hx + 3, hy - 27 + hatDy, 1, 11, '#59f7ff');
+      P(ctx, cx - 8, hy - 24 + hatDy, 6, 12, '#2a1f5c');
+      P(ctx, cx - 7, hy - 23 + hatDy, 4, 11, '#ffe066');
+      P(ctx, cx - 7, hy - 22 + hatDy, 1, 7, '#fff8dc');
+      P(ctx, cx + 6, hy - 24 + hatDy, 6, 12, '#2a1f5c');
+      P(ctx, cx + 7, hy - 23 + hatDy, 4, 11, '#ffe066');
+      P(ctx, cx + 7, hy - 22 + hatDy, 1, 7, '#fff8dc');
+      P(ctx, cx - 2, hy - 30 + hatDy, 7, 18, '#2a1f5c');
+      P(ctx, cx - 1, hy - 29 + hatDy, 5, 17, '#ffd23f');
+      P(ctx, cx - 1, hy - 28 + hatDy, 1, 12, '#fff8dc');
+      P(ctx, cx + 3, hy - 27 + hatDy, 1, 11, '#59f7ff');
       // Spiked tips.
-      P(ctx, hx - 7, hy - 26 + hatDy, 4, 3, '#2a1f5c');
-      P(ctx, hx - 6, hy - 26 + hatDy, 2, 2, '#59f7ff');
-      P(ctx, hx + 7, hy - 26 + hatDy, 4, 3, '#2a1f5c');
-      P(ctx, hx + 8, hy - 26 + hatDy, 2, 2, '#59f7ff');
-      star(ctx, hx + 2, hy - 31 + hatDy, 3, '#59f7ff', '#fff3d6');
+      P(ctx, cx - 7, hy - 26 + hatDy, 4, 3, '#2a1f5c');
+      P(ctx, cx - 6, hy - 26 + hatDy, 2, 2, '#59f7ff');
+      P(ctx, cx + 7, hy - 26 + hatDy, 4, 3, '#2a1f5c');
+      P(ctx, cx + 8, hy - 26 + hatDy, 2, 2, '#59f7ff');
+      star(ctx, cx + 2, hy - 31 + hatDy, 3, '#59f7ff', '#fff3d6');
       // Band.
-      P(ctx, hx - 9, hy - 14 + hatDy, 22, 8, '#2a1f5c');
-      P(ctx, hx - 8, hy - 13 + hatDy, 20, 6, '#ffd23f');
-      P(ctx, hx - 7, hy - 13 + hatDy, 16, 1, '#fff8dc');
-      P(ctx, hx - 8, hy - 10 + hatDy, 20, 1, '#d99b22');
-      P(ctx, hx - 5, hy - 12 + hatDy, 3, 4, '#ff6b9d');
-      P(ctx, hx - 5, hy - 12 + hatDy, 1, 1, '#ffd6e6');
-      P(ctx, hx, hy - 13 + hatDy, 5, 5, '#49e9ff');
-      P(ctx, hx + 1, hy - 12 + hatDy, 3, 3, '#e9feff');
-      P(ctx, hx + 7, hy - 12 + hatDy, 3, 3, '#b28cff');
-      P(ctx, hx + 8, hy - 11 + hatDy, 1, 1, '#fff3d6');
+      P(ctx, cx - 9, hy - 14 + hatDy, 22, 8, '#2a1f5c');
+      P(ctx, cx - 8, hy - 13 + hatDy, 20, 6, '#ffd23f');
+      P(ctx, cx - 7, hy - 13 + hatDy, 16, 1, '#fff8dc');
+      P(ctx, cx - 8, hy - 10 + hatDy, 20, 1, '#d99b22');
+      P(ctx, cx - 5, hy - 12 + hatDy, 3, 4, '#ff6b9d');
+      P(ctx, cx - 5, hy - 12 + hatDy, 1, 1, '#ffd6e6');
+      P(ctx, cx, hy - 13 + hatDy, 5, 5, '#49e9ff');
+      P(ctx, cx + 1, hy - 12 + hatDy, 3, 3, '#e9feff');
+      P(ctx, cx + 7, hy - 12 + hatDy, 3, 3, '#b28cff');
+      P(ctx, cx + 8, hy - 11 + hatDy, 1, 1, '#fff3d6');
       // Tiny crown sparkles.
       const cs = Math.floor(time * 4) % 3;
-      if (cs !== 0) star(ctx, hx - 12, hy - 20 + hatDy, 1, '#ffd23f');
-      if (cs !== 1) star(ctx, hx + 15, hy - 17 + hatDy, 2, '#7bdcff');
+      if (cs !== 0) star(ctx, cx - 12, hy - 20 + hatDy, 1, '#ffd23f');
+      if (cs !== 1) star(ctx, cx + 15, hy - 17 + hatDy, 2, '#7bdcff');
     }
   }
 
@@ -685,7 +694,7 @@ export function drawPigeon(ctx, ax, by, time, opts = {}) {
   if (cosmetic === 'halo') {
     const above = stage >= 7 ? 37 : stage === 6 ? 33 : 26;
     const haloY = hy - above + hatDy + Math.round(Math.sin(time * 3) * 1.4);
-    const hc = hx + (useSprite ? 6 : 1);
+    const hc = hx + (useSprite ? -3 : 1);
     P(ctx, hc - 5, haloY - 3, 11, 2, '#ffd23f');
     P(ctx, hc - 8, haloY - 2, 4, 2, '#ffd23f');
     P(ctx, hc + 5, haloY - 2, 4, 2, '#ffd23f');

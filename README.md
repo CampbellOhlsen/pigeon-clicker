@@ -12,7 +12,7 @@ A pixel-art incremental clicker game. Help one scruffy street pigeon rise from z
 - 6 park events, including bread truck and seagull mini-games, golden crumbs and a shopkeeper.
 - 13 achievements, offline earnings, automatic saving and licensed music and sound effects.
 - Live Scores: a player count pill in the header, a live top-5 board with your own spot, and a player name card with name rules, unique names and a bad-word filter.
-- Licensed pixel-art pigeons (rmazanek CC0 1.0; AntumDeluge CC-BY 4.0) in a late-dusk park palette matched to the page UI.
+- Licensed pixel-art pigeons (hero and small pigeons: "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge), CC-BY 4.0) in a late-dusk park palette matched to the page UI.
 - Built with plain JavaScript, Canvas and CSS. No game engine and no runtime dependencies.
 
 ## How to play
@@ -117,7 +117,7 @@ First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baro
 ## Art
 
 - The park window is set at late dusk so it sits inside the dark navy, purple and gold UI: deep indigo and violet sky with a warm gold glow on the horizon, a UI-gold sun/moon with a gold halo, dusty-lavender clouds, navy and purple buildings with gold lit windows, deep teal-green trees, hedge and lawn with gold rim light, a warm brown and gold cobbled path, a gold lantern glow, and a grey-blue pigeon with lavender shadows and gold wing streaks. Colours come from the page CSS variables in `src/style.css`. Every prop keeps its exact position, size and behaviour.
-- The hero pigeon is the licensed "Bird" sprite by rmazanek / inmenus (CC0 1.0), cropped to its Idle Stand and Idle Peck rows and palette-swapped to the dusk, fed and cosmic colours. It is drawn at 2× with smoothing off; Idle Stand frames make the idle and Idle Peck frames follow the existing peck timing. The small Pigeon Friends and Pigeon Army birds use "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge) (CC-BY 4.0), palette-swapped to the same dusk colours and drawn at 1×.
+- The hero pigeon is the licensed "Pigeon (Blue Bird Rework)" sprite by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge) (CC-BY 4.0), cropped to its right-facing side-view row and palette-swapped to the dusk, fed and cosmic colours. It is drawn at 2× with smoothing off; its three walk frames make an idle shuffle, and during a peck the walk frames freeze and the whole sprite lunges down in whole-pixel steps with the existing peck timing. The small Pigeon Friends and Pigeon Army birds use the same sheet in the dusk colours, drawn at 1×.
 - All evolution accessories (cape, chain, tie, sunglasses, hat, crowns, cosmetics), the park backdrop and props, the event markers, particles, floaters and UI icons stay drawn in code. The old code-drawn pigeon body is kept only as a fallback if a sprite file fails to load. `assets/art/source/` holds the unchanged original sheets; `scripts/recolor-art.mjs` rebuilds the game files with a crop and palette swap only. No AI-generated art is used.
 - Credits for every art file, author, licence, source link and modification are in [`CREDITS.md`](CREDITS.md) and in the in-game Settings credit line.
 - With `prefers-reduced-motion: reduce`, the idle sprite uses its still first frame, particles, confetti, floaters and ambient motion stay off, and screen shake is disabled.
@@ -199,8 +199,8 @@ Full details for every file, including authors, licences, source links and forma
 
 - **Music:** "Napping on a Cloud" by congusbongus, CC0 1.0 (public domain dedication), <https://opengameart.org/content/napping-on-a-cloud>. The original OGG Vorbis file is used unchanged.
 - **Sound effects:** CC0 1.0 from OpenGameArt: farfadet46 (peck pop), Spring Spring (purchase jingle), Robin Lamb (chimes), Fupi (Plingy Coin and Win Jingle), 0new4y (lose trumpet), congusbongus (evolution chime), mdkieran (achievement), Kenney / kenney.nl (soft UI click).
-- **Pixel art (hero pigeon):** "Bird" by rmazanek / inmenus, CC0 1.0, <https://opengameart.org/content/bird-2>. Cropped to Idle Stand and Idle Peck and palette-swapped to the dusk, fed and cosmic colours (`scripts/recolor-art.mjs`).
-- **Pixel art (small pigeons):** "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge), CC-BY 4.0, <https://opengameart.org/content/pigeon-blue-bird-rework>. Palette-swapped to the dusk colours.
+- **Pixel art (hero pigeon and small pigeons):** "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge), CC-BY 4.0, <https://opengameart.org/content/pigeon-blue-bird-rework>. Hero: cropped to the right-facing side-view row and palette-swapped to the dusk, fed and cosmic colours. Small pigeons: palette-swapped to the dusk colours (`scripts/recolor-art.mjs`).
+- **Pixel art (earlier hero source, no longer drawn by the game):** "Bird" by rmazanek / inmenus, CC0 1.0, <https://opengameart.org/content/bird-2>. Kept unchanged in `assets/art/source/`.
 - **Fonts:** **Pixelify Sans** and **Nunito** are bundled locally from Google Fonts under the SIL Open Font License 1.1.
 - The park backdrop and props, evolution accessories, event markers, particles and UI icons (`src/art.js`, `src/icons.js`, `src/pixel.js`) are drawn in code. The favicon is original SVG.
 - Built with [Vite](https://vite.dev/) as a development and build tool.

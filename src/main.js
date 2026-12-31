@@ -2420,7 +2420,7 @@ function settingsModalHtml() {
           <output id="sound-volume-value" class="audio-value" for="sound-volume">${clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume)}%</output>
         </div>
       </div>
-      <p class="audio-credit">Music: &ldquo;Napping on a Cloud&rdquo; by congusbongus, CC0 1.0. Sound effects from OpenGameArt (CC0). Pigeon art: &ldquo;Bird&rdquo; by rmazanek / inmenus, CC0 1.0 (recoloured); small pigeons: &ldquo;Pigeon (Blue Bird Rework)&rdquo; by Onno Timmerman (Enquest) &amp; Jordan Irwin (AntumDeluge), CC-BY 4.0 (recoloured). Full credits are in CREDITS.md.</p>
+      <p class="audio-credit">Music: &ldquo;Napping on a Cloud&rdquo; by congusbongus, CC0 1.0. Sound effects from OpenGameArt (CC0). Pigeon art (hero and small pigeons): &ldquo;Pigeon (Blue Bird Rework)&rdquo; by Onno Timmerman (Enquest) &amp; Jordan Irwin (AntumDeluge), CC-BY 4.0 (recoloured). Earlier hero art: &ldquo;Bird&rdquo; by rmazanek / inmenus, CC0 1.0. Full credits are in CREDITS.md.</p>
     </section>
     <section class="modal-section danger-zone">
       <h3 class="section-title">Danger zone</h3>
