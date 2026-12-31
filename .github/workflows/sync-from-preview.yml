@@ -1,0 +1,30 @@
+name: Sync site source from preview archive
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sync-from-preview.yml
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download archive
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/pigeon-clicker.tar.gz "https://pigeon-clicker-nhnd70-preview.freebuff.site/pigeon-clicker.tar.gz"
+          sha256sum /tmp/pigeon-clicker.tar.gz
+          tar -xzf /tmp/pigeon-clicker.tar.gz --strip-components=1 -C .
+      - name: Remove workflow
+        run: rm -f .github/workflows/sync-from-preview.yml
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "chore: sync source and licensed art from the dusk palette build"
+          git push origin HEAD:main
