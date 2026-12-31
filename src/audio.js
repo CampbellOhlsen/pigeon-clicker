@@ -1,7 +1,7 @@
 // Licensed audio engine: plays the OGG files in assets/audio/.
 // Sounds are pooled so fast pecking and mini-games do not cut each other off.
 // If a file fails to load, effects fall back to the soft click; music stays silent.
-import musicUrl from '../assets/audio/music-carefree.ogg?url';
+import musicUrl from '../assets/audio/music-napping-on-a-cloud.ogg?url';
 import peckUrl from '../assets/audio/sfx-peck.ogg?url';
 import buyUrl from '../assets/audio/sfx-buy.ogg?url';
 import eventUrl from '../assets/audio/sfx-event.ogg?url';

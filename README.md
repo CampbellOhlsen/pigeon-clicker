@@ -92,8 +92,8 @@ First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baro
 
 ## Audio
 
-- The background music is **"Carefree"** by Kevin MacLeod (incompetech.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). All sound effects are CC0 from OpenGameArt creators. Every track and sound, with its author, licence, source page and any format changes, is listed in [`CREDITS.md`](CREDITS.md).
-- Audio files are real OGG recordings and music bundled under `assets/audio/`. No sound is generated in code, and no AI-generated audio is used. Music is 1.26 MB; each sound effect is under 60 KB.
+- The background music is **"Napping on a Cloud"** by congusbongus, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). All sound effects are CC0 from OpenGameArt creators. Every track and sound, with its author, licence, source page and any format changes, is listed in [`CREDITS.md`](CREDITS.md).
+- Audio files are real OGG recordings and music bundled under `assets/audio/`. No sound is generated in code, and no AI-generated audio is used. Music is 1.60 MB; each sound effect is under 60 KB.
 - Browser autoplay rules are respected: no audio plays before the first tap, click or key press. Music starts on that first interaction (the first peck) and loops. The top-bar speaker button mutes both channels.
 - **Settings → Audio** has separate Music and Sound effects mute buttons (`aria-pressed`) and 0–100% volume sliders. Changes apply immediately and are saved in the save file. Reset all progress keeps these audio settings.
 - If a sound effect fails to load, the engine falls back to the soft click. If the music file fails to load, the game stays silent but fully playable. Failures never throw or break gameplay.
@@ -131,7 +131,7 @@ Open http://localhost:3000.
 
 ```bash
 npm run build      # production build in dist/
-npm test           # 63 Node tests: economy, saves, offline, events, achievements, reset, audio settings, simulation, formatting
+npm test           # 64 Node tests: economy, saves, offline, events, achievements, reset, audio settings, simulation, formatting
 npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 ```
 
@@ -148,7 +148,7 @@ npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 | `src/art.js` | Pixel-art pigeon, park background cache, scene rendering, particles and floaters |
 | `src/icons.js`, `src/pixel.js` | Pixel icon set and drawing helpers |
 | `src/audio.js` | Licensed audio engine: looping music, pooled effects, autoplay unlock, volume/mute syncing and load-failure fallback |
-| `assets/audio/` | Real licensed OGG files: `music-carefree.ogg` and `sfx-*.ogg` sound effects |
+| `assets/audio/` | Real licensed OGG files: `music-napping-on-a-cloud.ogg` and `sfx-*.ogg` sound effects |
 | `src/format.js` | Number, rate, duration, percent and multiplier formatting |
 | `src/style.css` | Layout, theme, phone/landscape rules, touch targets and reduced motion |
 | `index.html` | Static page shell, landmarks, ARIA attributes and modal container |
@@ -165,7 +165,7 @@ The live site is a static build served by the Sites Worker (`worker.js` returns 
 
 Full details for every file, including authors, licences, source links and format changes, are in [`CREDITS.md`](CREDITS.md).
 
-- **Music:** "Carefree" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License, <http://creativecommons.org/licenses/by/4.0/>. Re-encoded to OGG Vorbis at 56 kbps for web loading.
+- **Music:** "Napping on a Cloud" by congusbongus, CC0 1.0 (public domain dedication), <https://opengameart.org/content/napping-on-a-cloud>. The original OGG Vorbis file is used unchanged.
 - **Sound effects:** CC0 1.0 from OpenGameArt: farfadet46 (peck pop), Spring Spring (purchase jingle), Robin Lamb (chimes), Fupi (Plingy Coin and Win Jingle), 0new4y (lose trumpet), congusbongus (evolution chime), mdkieran (achievement), Kenney / kenney.nl (soft UI click).
 - **Fonts:** **Pixelify Sans** and **Nunito** are bundled locally from Google Fonts under the SIL Open Font License 1.1.
 - All pixel art is drawn in code (`src/art.js`, `src/icons.js`, `src/pixel.js`). The favicon is original SVG.

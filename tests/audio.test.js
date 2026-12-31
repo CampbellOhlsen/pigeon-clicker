@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   AUDIO_DEFAULTS,
   SAVE_KEY,
@@ -167,4 +170,43 @@ test('master unmute restores default volumes when both were zero', () => {
   assert.equal(state.musicVolume, AUDIO_DEFAULTS.musicVolume);
   assert.equal(state.soundVolume, AUDIO_DEFAULTS.soundVolume);
   assert.equal(isAudioAudible(state), true);
+});
+
+test('music file exists and is the track imported by src/audio.js', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const audioDir = path.join(root, 'assets', 'audio');
+  const engine = readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
+  const imports = [...engine.matchAll(/import\s+musicUrl\s+from\s+['"]\.\.\/assets\/audio\/([^'"?]+\.ogg)\?url['"]/g)].map((m) => m[1]);
+
+  assert.deepEqual(imports, ['music-napping-on-a-cloud.ogg'], 'src/audio.js imports the new music track');
+  assert.ok(engine.includes('MUSIC_FILE = musicUrl'));
+
+  const musicPath = path.join(audioDir, 'music-napping-on-a-cloud.ogg');
+  assert.ok(existsSync(musicPath), 'music file exists');
+  assert.equal(statSync(musicPath).size, 1595355, 'music file is the original download');
+  const fd = openSync(musicPath, 'r');
+  const header = Buffer.alloc(4);
+  readSync(fd, header, 0, 4, 0);
+  closeSync(fd);
+  assert.equal(header.toString('ascii'), 'OggS', 'music file is OGG');
+
+  const files = readdirSync(audioDir).sort();
+  assert.deepEqual(files, [
+    'music-napping-on-a-cloud.ogg',
+    'sfx-achievement.ogg',
+    'sfx-buy.ogg',
+    'sfx-click.ogg',
+    'sfx-event.ogg',
+    'sfx-evolution.ogg',
+    'sfx-golden.ogg',
+    'sfx-lose.ogg',
+    'sfx-migrate.ogg',
+    'sfx-peck.ogg',
+    'sfx-win.ogg',
+  ]);
+
+  const credits = readFileSync(path.join(root, 'CREDITS.md'), 'utf8');
+  assert.ok(credits.includes('music-napping-on-a-cloud.ogg'));
+  assert.ok(credits.includes('"Napping on a Cloud"'));
+  assert.ok(credits.includes('congusbongus'));
 });

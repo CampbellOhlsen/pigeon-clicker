@@ -4,13 +4,13 @@ PIGEON CLICKER uses real, freely licensed audio files, bundled locally in `asset
 
 ## Music
 
-**"Carefree"** — Kevin MacLeod ([incompetech.com](https://incompetech.com/))
+**"Napping on a Cloud"** — congusbongus
 
-- Licence: [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
-- Source page: <https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037>
-- File: `assets/audio/music-carefree.ogg` (loop)
-- Changes: re-encoded from the original 256 kbps MP3 to OGG Vorbis at 56 kbps so it loads quickly on the web. The music itself is unchanged.
-- Required credit: **"Carefree" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. <http://creativecommons.org/licenses/by/4.0/>**
+- Licence: [CC0 1.0 Universal (public domain dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
+- Source page: <https://opengameart.org/content/napping-on-a-cloud>
+- File: `assets/audio/music-napping-on-a-cloud.ogg` (loop)
+- Changes: none. The original OGG Vorbis file (1,595,355 bytes, stereo 44.1 kHz, about 4:08) is used as downloaded.
+- Credit: **"Napping on a Cloud" by congusbongus** (CC0 1.0; credit is not required by the licence, but it is given here with thanks).
 
 ## Sound effects
 

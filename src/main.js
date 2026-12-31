@@ -2008,7 +2008,7 @@ function settingsModalHtml() {
           <output id="sound-volume-value" class="audio-value" for="sound-volume">${clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume)}%</output>
         </div>
       </div>
-      <p class="audio-credit">Music: &ldquo;Carefree&rdquo; by Kevin MacLeod (incompetech.com), CC BY 4.0. Sound effects from OpenGameArt (CC0). Full credits are in CREDITS.md.</p>
+      <p class="audio-credit">Music: &ldquo;Napping on a Cloud&rdquo; by congusbongus, CC0 1.0. Sound effects from OpenGameArt (CC0). Full credits are in CREDITS.md.</p>
     </section>
     <section class="modal-section danger-zone">
       <h3 class="section-title">Danger zone</h3>
