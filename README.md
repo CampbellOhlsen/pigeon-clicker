@@ -104,6 +104,7 @@ First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baro
 - Autosave runs every 4 seconds while the game is visible, and also on purchases, achievements, event results, migration, reset, hiding the tab and leaving the page.
 - Saves are validated field by field: unknown fields and IDs are dropped, numbers are clamped to finite ranges, upgrade levels are capped, saved buffs can last at most 60 seconds past load, and a save inside the future or with no `lastSeen` timestamp earns no offline crumbs.
 - Unversioned (version 0) saves are migrated by filling missing sections. Future-version saves are still normalized field by field, never trusted blindly.
+- Every new save carries an integrity seal (`_seal`) computed from all stored fields in a fixed order. A save whose seal does not match, for example after editing `localStorage` in browser tools, is rejected with the "Save data was changed outside the game" message and a fresh run starts. Saves written before seals existed have no seal, still load once, and get a seal on their next save.
 - A save that is not valid JSON, is not an object or is larger than 64 KB is treated as damaged: the game starts fresh, tells the player with the "Save data was damaged" message and writes a fresh save.
 - If browser storage is blocked or full, the game stays playable and shows "Saving unavailable" once plus "Save failed: storage blocked or full" in the shop footer. The message goes away after a later save succeeds.
 - A crash during an event loses only the event screen: events are not persisted in the save, saved crumbs and buffs stay valid, and buff end times are clamped when the save loads.
@@ -131,13 +132,14 @@ Open http://localhost:3000.
 
 ```bash
 npm run build      # production build in dist/
-npm test           # 64 Node tests: economy, saves, offline, events, achievements, reset, audio settings, simulation, formatting
+npm test           # 66 Node tests: economy, saves and save integrity, offline, events, achievements, reset, audio settings, simulation, formatting
 npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 ```
 
 - Tests use the built-in `node:test` runner (Node 20+; developed on Node 24). No test dependencies.
 - The simulation imports the same `getStats`, `getUpgradeCost`, `buyUpgrade` and `addCrumbs` functions as the game. At 5 clicks/sec it reaches Intergalactic Bread Emperor in 24m 49s.
-- `window.__PIGEON__` exposes read-only state plus helpers (`peck`, `buy`, `addCrumbs`, `forceEvent`, `claimEvent`, `openModal`, `reset`, `finishEvent`, `migrateNow`, `save`, `getAudioStatus`) for automated checks and debugging. It is not linked from the UI.
+- `window.__PIGEON__` is a debug API for automated checks; it is not linked from the UI. Production builds expose read-only frozen copies only (`readOnly`, `getState()`, `getStats()`, `goldenPos()`, `getAudioStatus()`), so a console user cannot give themselves crumbs or change live state. The mutating helpers (`peck`, `buy`, `addCrumbs`, `forceEvent`, `claimEvent`, `openModal`, `reset`, `finishEvent`, `migrateNow`, `save`) and live `state`/`runtime` getters exist only in the local dev server (`npm run dev`).
+- PIGEON CLICKER is a single-player game that runs fully in the browser, with no server authority. The save seal and the read-only production debug API stop casual console and save-editing cheats. A player who edits the game code or the device clock can still change their own copy.
 
 ## Project structure
 

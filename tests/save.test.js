@@ -10,6 +10,7 @@ import {
   SAVE_VERSION,
   clearSavedState,
   computeOffline,
+  computeSaveSeal,
   createInitialState,
   loadState,
   migrateSave,
@@ -96,6 +97,83 @@ test('save and load round-trip preserves every field', () => {
   assert.equal(loaded.buffs.oldLadyUntil, 2000);
   assert.equal(loaded.lastSeen, 2000);
   assert.equal(loaded.version, SAVE_VERSION);
+});
+
+test('saves carry an integrity seal and reject edited values', () => {
+  const storage = memoryStorage();
+  const state = createInitialState(1000);
+  state.crumbs = 25;
+  state.feathers = 3;
+  state.goldenCrumbs = 2;
+  state.upgrades.beak = 4;
+  state.achievements = ['first_peck'];
+  state.lastSeen = 1000;
+  assert.equal(saveState(state, storage, 2000), true);
+
+  const savedText = storage.getItem(SAVE_KEY);
+  const saved = JSON.parse(savedText);
+  assert.equal(typeof saved._seal, 'string');
+  assert.equal(saved._seal, computeSaveSeal(saved));
+  const loaded = readSave(storage, 2500);
+  assert.equal(loaded.status, 'ok');
+  assert.equal(loaded.state.crumbs, 25);
+  assert.equal(Object.hasOwn(loaded.state, '_seal'), false, 'the seal never leaks into game state');
+
+  const edits = {
+    crumbs: (s) => { s.crumbs = 1e12; },
+    feathers: (s) => { s.feathers = 999; },
+    goldenCrumbs: (s) => { s.goldenCrumbs = 999; },
+    upgrades: (s) => { s.upgrades.beak = 999; },
+    achievements: (s) => { s.achievements.push('bread_baron'); },
+    cosmetic: (s) => { s.activeCosmetic = 'aura'; },
+    stats: (s) => { s.stats.upgradesBought = 999; },
+    lastSeen: (s) => { s.lastSeen = 0; },
+    version: (s) => { s.version = 0; },
+    extraField: (s) => { s.injected = 1; },
+  };
+  for (const [name, edit] of Object.entries(edits)) {
+    const forged = JSON.parse(savedText);
+    edit(forged);
+    storage.setItem(SAVE_KEY, JSON.stringify(forged));
+    assert.deepEqual(readSave(storage, 2500), { state: null, status: 'tampered' }, `editing ${name} must be rejected`);
+    assert.equal(loadState(storage, 2500), null);
+  }
+
+  for (const seal of ['', 'v1.0000000000000000', 7, null]) {
+    const forged = JSON.parse(savedText);
+    forged._seal = seal;
+    storage.setItem(SAVE_KEY, JSON.stringify(forged));
+    assert.equal(readSave(storage, 2500).status, 'tampered', `a seal of ${String(seal)} must be rejected`);
+  }
+
+  // Reordering keys does not break a valid seal.
+  const reordered = Object.fromEntries(Object.entries(saved).reverse());
+  storage.setItem(SAVE_KEY, JSON.stringify(reordered));
+  assert.equal(readSave(storage, 2500).status, 'ok');
+
+  // A save inside the game still survives a normal round-trip after the rejection checks.
+  saveState(loaded.state, storage, 3000);
+  assert.equal(readSave(storage, 3500).state.crumbs, 25);
+});
+
+test('legacy saves without a seal still load and are sealed on the next save', () => {
+  const storage = memoryStorage();
+  const legacy = createInitialState(1000);
+  legacy.crumbs = 500;
+  legacy.upgrades.beak = 2;
+  legacy.lastSeen = 1000;
+  storage.setItem(SAVE_KEY, JSON.stringify(legacy));
+  assert.equal(Object.hasOwn(JSON.parse(storage.getItem(SAVE_KEY)), '_seal'), false);
+
+  const first = readSave(storage, 2000);
+  assert.equal(first.status, 'ok');
+  assert.equal(first.state.crumbs, 500);
+  assert.equal(first.state.upgrades.beak, 2);
+
+  assert.equal(saveState(first.state, storage, 2000), true);
+  const raw = JSON.parse(storage.getItem(SAVE_KEY));
+  assert.equal(raw._seal, computeSaveSeal(raw));
+  assert.equal(readSave(storage, 2500).state.crumbs, 500);
 });
 
 test('save size does not grow with repeated achievements or cosmetics', () => {

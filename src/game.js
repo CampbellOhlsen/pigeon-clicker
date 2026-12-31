@@ -798,6 +798,47 @@ function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+// ---------------------------------------------------------------------------
+// Save integrity seal
+// ---------------------------------------------------------------------------
+
+const SAVE_SEAL_FIELD = '_seal';
+const SAVE_SEAL_SALT = 'pigeon-clicker-integrity-v1:';
+
+// Fixed key order, so harmless key reordering still verifies. Skips keys that
+// JSON.stringify would drop, so the written text and the rehashed text match.
+function canonicalSaveText(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalSaveText).join(',')}]`;
+  if (isPlainObject(value)) {
+    const keys = Object.keys(value)
+      .filter((key) => key !== SAVE_SEAL_FIELD && value[key] !== undefined)
+      .sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalSaveText(value[key])}`).join(',')}}`;
+  }
+  const text = JSON.stringify(value);
+  return text === undefined ? 'null' : text;
+}
+
+function fnv1a64(text) {
+  let hash = 0xcbf29ce484222325n;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= BigInt(text.charCodeAt(i));
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+
+/**
+ * Integrity seal for a save object. It covers every stored field except the
+ * seal itself, so any edited value (crumbs, feathers, achievements, upgrades,
+ * timestamps) changes the seal. It is a checksum, not a secret: it stops
+ * casual save editing and accidental damage, not a player who reads the code.
+ */
+export function computeSaveSeal(raw) {
+  if (!isPlainObject(raw)) return '';
+  return `v1.${fnv1a64(SAVE_SEAL_SALT + canonicalSaveText(raw))}`;
+}
+
 /**
  * Upgrade an older or unversioned save to the current shape before validation.
  * Version 0 (no version field) used the same field names, so migration fills
@@ -900,6 +941,13 @@ export function readSave(storage, now = Date.now()) {
   } catch {
     return { state: null, status: 'corrupt' };
   }
+  // A present but wrong seal means the save was edited outside the game.
+  // Saves from before seals were added carry no seal and still load once.
+  if (isPlainObject(raw) && Object.hasOwn(raw, SAVE_SEAL_FIELD)) {
+    if (typeof raw[SAVE_SEAL_FIELD] !== 'string' || raw[SAVE_SEAL_FIELD] !== computeSaveSeal(raw)) {
+      return { state: null, status: 'tampered' };
+    }
+  }
   const state = normalizeState(raw, now);
   if (!state) return { state: null, status: 'corrupt' };
   return { state, status: 'ok' };
@@ -913,7 +961,8 @@ export function saveState(state, storage, now = Date.now()) {
   try {
     if (!storage) return false;
     state.lastSeen = now;
-    storage.setItem(SAVE_KEY, JSON.stringify(state));
+    const payload = { ...state, [SAVE_SEAL_FIELD]: computeSaveSeal(state) };
+    storage.setItem(SAVE_KEY, JSON.stringify(payload));
     return true;
   } catch {
     return false;

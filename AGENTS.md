@@ -68,7 +68,8 @@ Code: https://github.com/CampbellOhlsen/pigeon-clicker
 - `tests/` covers economy math, saves, offline logic, audio settings and mute/volume logic, events and both mini-games, achievements, Migration, reset, simulation and formatting. Add tests for any rule change.
 - `scripts/simulate.mjs` must keep importing the real game functions so tuning numbers cannot drift from the game.
 - Save key is `pigeon-clicker-save-v1` (version 1, about 700–1000 bytes). Audio settings (`soundOn`, `musicOn`, `musicVolume`, `soundVolume`) were added inside version 1 with safe defaults for old saves. Bump the version and add a migration path instead of breaking old saves.
-- `window.__PIGEON__` is the debug API for automated checks; keep it working and do not link it from the UI.
+- Saves carry an integrity seal (`computeSaveSeal` in `src/game.js`, stored as `_seal`, written only by `saveState`). `readSave` returns status `tampered` when a present seal does not match; the UI then shows "Save data was changed outside the game" and starts fresh. Keep the fallback that loads unsealed saves from older builds once. Never weaken or skip the seal check.
+- `window.__PIGEON__` is the debug API for automated checks; keep it working and do not link it from the UI. Production builds must expose read-only frozen diagnostics only (`readOnly`, `getState`, `getStats`, `goldenPos`, `getAudioStatus`). Never expose the live `state`/`runtime` getters or mutating helpers (`peck`, `buy`, `addCrumbs`, `forceEvent`, `claimEvent`, `openModal`, `reset`, `finishEvent`, `migrateNow`, `save`) outside the Vite dev server (`import.meta.env.DEV`).
 
 ## Environment notes
 

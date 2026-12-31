@@ -2,6 +2,35 @@
 
 All notable changes to PIGEON CLICKER are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Security Hardening (2026-12-31)
+
+### Fixed
+
+- Closed cheats found with browser developer tools on the live build:
+  - `window.__PIGEON__` exposed the live game state and mutating helpers in production, so `__PIGEON__.addCrumbs(1e12)`, `__PIGEON__.state.feathers = 500` and repeated `forceEvent('golden')` + `claimEvent()` gave unlimited crumbs, multiplier and Golden Crumbs. Production now exposes only frozen read-only copies (`getState`, `getStats`, `goldenPos`, `getAudioStatus`); mutating helpers exist only in the Vite dev server.
+  - The `localStorage` save was unsigned, so editing crumbs, feathers, Golden Crumbs, upgrades, achievements, cosmetics or `lastSeen` (up to 8 hours of offline crumbs) loaded as a valid save. Saves now include an integrity seal (`_seal`, FNV-1a 64 checksum over every stored field in fixed key order). Edited or damaged seals are rejected with status `tampered` and the game starts fresh with the message "Save data was changed outside the game". Unsealed saves from older builds still load once and receive a seal on the next save.
+- Checks that already held and stay in place: negative or oversized upgrade buys are rejected, Migration cannot run below 1,000,000 run crumbs, locked cosmetics cannot be equipped even after enabling the button in the DOM, save fields are clamped and filtered, and `__proto__` save payloads do not pollute objects.
+
+### Changed
+
+- Boot handling in `src/main.js` shows a specific message for a tampered save, separate from a damaged save.
+- `README.md` and `AGENTS.md` document the save seal and the read-only production debug API.
+
+### Tests
+
+- `tests/save.test.js`: added tests that sealed saves round-trip, that editing any field or seal is rejected as `tampered`, that key reordering still verifies, and that legacy unsealed saves load once and are sealed on the next save.
+
+### Not changed
+
+- Gameplay, tuning, visuals, audio, controls and save fields are unchanged for normal players. Offline earnings, Migration, upgrades, events and mini-games work as before.
+
+### Checks
+
+- `npm test`: 66 tests pass (64 before; 2 new save-seal tests). `npm run build`: passes, emits `dist/assets/index-B6fgGY1Z.js`.
+- Preview and live production (http sites): `window.__PIGEON__` exposes only `readOnly`, `getState`, `getStats`, `goldenPos` and `getAudioStatus`; snapshots are frozen and cannot change live state. A forged localStorage save (crumbs 1e15, 1000 feathers, 1000 Golden Crumbs, 1000 upgrade levels, achievements, aura, `lastSeen` 8 hours back) is rejected with "Save data was changed outside the game" and a fresh 0-crumb state. Legit play works: 20 keyboard pecks, buying Stronger Beak, audio starts on the first peck, and progress survives reload with a valid `_seal`. Unsealed legacy saves still load once and are resealed by autosave.
+- Live production at 1440x900, 390x844, 844x390 and 320x568: zero console errors, zero failed requests, no horizontal overflow, all touch targets at least 44 px, focus stays inside modals, new music credit line present.
+- Remaining limits (documented in `README.md`): the game has no server authority, so the seal stops casual save editing and console cheats, not a player who edits the game code or the device clock, or who strips the seal to imitate an older save.
+
 ## [Unreleased] — New Main Music (2026-12-31)
 
 ### Changed

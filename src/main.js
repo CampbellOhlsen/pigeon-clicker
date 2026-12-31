@@ -2280,8 +2280,39 @@ function handleVisibilityChange() {
 // Debug helper for automated checks (not linked from the UI)
 // ---------------------------------------------------------------------------
 
+// Freeze a detached copy, so callers can read diagnostics but never reach live
+// game objects or tuning tables.
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Object.keys(value)) deepFreeze(value[key]);
+  }
+  return value;
+}
+
+function snapshot(value) {
+  return deepFreeze(JSON.parse(JSON.stringify(value)));
+}
+
 function exposeDebugApi() {
+  const diagnostics = {
+    readOnly: true,
+    getState: () => snapshot(state),
+    getStats: () => snapshot(getStats(state, Date.now(), runtime.frenzy)),
+    goldenPos: () => (runtime.goldenToken ? snapshot(runtime.goldenToken) : null),
+    getAudioStatus: () => snapshot(sound.getStatus()),
+  };
+
+  // Production builds expose read-only diagnostics only. The mutating helpers
+  // below let a console user grant crumbs, gold or events, so they exist only
+  // in the local dev server for automated checks.
+  if (!import.meta.env.DEV) {
+    window.__PIGEON__ = diagnostics;
+    return;
+  }
+
   window.__PIGEON__ = {
+    ...diagnostics,
     get state() {
       return state;
     },
@@ -2311,14 +2342,12 @@ function exposeDebugApi() {
       return spawnEvent(Date.now(), type);
     },
     claimEvent: () => handleEventClaim(),
-    goldenPos: () => (runtime.goldenToken ? { ...runtime.goldenToken } : null),
     save: saveGame,
     openModal,
     closeModal,
     migrateNow: doMigrate,
     reset: resetAllProgress,
     finishEvent,
-    getAudioStatus: () => sound.getStatus(),
   };
 }
 
@@ -2511,11 +2540,14 @@ function init() {
   processAchievements(now);
   updateAllUI();
 
-  if (bootSaveProblem === 'corrupt') {
+  if (bootSaveProblem === 'corrupt' || bootSaveProblem === 'tampered') {
+    const tampered = bootSaveProblem === 'tampered';
     showToast({
       kind: 'info',
-      title: 'Save data was damaged',
-      desc: 'The old save could not be read. A fresh park has started and will be saved from now on.',
+      title: tampered ? 'Save data was changed outside the game' : 'Save data was damaged',
+      desc: tampered
+        ? 'The saved values did not match the game record. The old save was not loaded, so a fresh park has started.'
+        : 'The old save could not be read. A fresh park has started and will be saved from now on.',
       duration: 6500,
     });
     saveGame();
