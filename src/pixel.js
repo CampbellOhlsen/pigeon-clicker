@@ -1,7 +1,7 @@
 // Tiny pixel-art helpers. Every shape snaps to integer canvas pixels so sprites
 // stay crisp when the canvas is scaled up with image-rendering: pixelated.
 
-export const OUT = '#221c33';
+export const OUT = '#17131f';
 
 export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));

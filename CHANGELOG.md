@@ -2,6 +2,25 @@
 
 All notable changes to PIGEON CLICKER are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Dusk Park Palette and Licensed Pixel Art (2026-12-31)
+
+### Changed
+
+- Recoloured the park window to match the page UI (colours sampled from `src/style.css`): deep indigo and violet sky bands with a warm gold glow on the horizon, a UI-gold sun/moon and halo, dusty-lavender clouds, navy and purple skyline buildings with gold lit windows, deep teal-green lawn, trees and hedge with gold rim light and gold-lit trunks, a warm brown cobbled path with gold top edges, navy/gold bench and bin, a gold lantern and glow, purple-grey flower-bed stones with UI-accent flowers, and gold particles, floaters, rings, tap marker and Golden Crumb. The pigeon accessories use the same gold, cream, ink, coral and violet values. Positions, sizes, hitboxes, layout, numbers and game logic are unchanged.
+- Replaced the code-drawn hero pigeon with the licensed "Bird" sprite by rmazanek / inmenus (CC0 1.0): Idle Stand and Idle Peck rows, cropped and palette-swapped to the dusk, fed and cosmic palettes, drawn at 2× pixel-exact. Idle frames cycle slowly and Idle Peck frames follow the existing `peckP` timing; accessories (sunglasses, fedora, crowns, halo, tie, chain, scarf, diamond, aura) and the blink follow the sprite's head per frame.
+- Replaced the code-drawn Pigeon Friends and Pigeon Army with the licensed "Pigeon (Blue Bird Rework)" sprite by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge) (CC-BY 4.0), palette-swapped to the dusk colours, drawn at 1× pixel-exact with the existing helmet and scarf overlays.
+- Kept the park backdrop, props, event markers, particles, floaters, evolution accessories and UI icons drawn in code (no licensed set matched the fixed layout without clashing); the code-drawn pigeon body remains only as a fallback if a sprite fails to load.
+
+### Added
+
+- `assets/art/` with the game-ready sprites and the unchanged source sheets in `assets/art/source/`; `scripts/recolor-art.mjs` rebuilds them (crop and palette swap only).
+- `CREDITS.md` pixel-art section (titles, authors, licences, source URLs, repo paths, modifications and checksums), in-game Settings art credit, and README art section.
+- `tests/art.test.js`: checks the source sheets are the unchanged originals (SHA-256), the sprite sizes, the imports and the credits.
+
+### Not changed
+
+- Gameplay, tuning, saves, save seal, read-only production debug API, audio, controls, layout and reduced-motion behaviour.
+
 ## [Unreleased] — Security Hardening (2026-12-31)
 
 ### Fixed

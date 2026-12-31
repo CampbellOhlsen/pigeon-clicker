@@ -58,6 +58,7 @@ import {
   createPortraitCanvas,
   drawPigeon,
   isPigeonHit,
+  preloadPigeonArt,
   renderScene,
 } from './art.js';
 import { drawUpgradeIcon, makeIconCanvas } from './icons.js';
@@ -253,7 +254,7 @@ function addParticle(particle) {
     gravity: 0,
     shape: 'crumb',
     size: 3,
-    color: '#f0c57e',
+    color: '#f2c66a',
     ...particle,
   });
   if (runtime.particles.length > 280) {
@@ -269,7 +270,7 @@ function addFloater(floater) {
     vy: -48,
     gravity: 30,
     size: 15,
-    color: '#fff7e6',
+    color: '#fff3d6',
     ...floater,
   };
   if (runtime.reducedMotion) {
@@ -283,7 +284,7 @@ function addFloater(floater) {
   }
 }
 
-function spawnSparkles(x, y, count, colors = ['#ffe36e', '#fff7c2', '#8ff6ff']) {
+function spawnSparkles(x, y, count, colors = ['#ffd23f', '#fff8dc', '#7bdcff']) {
   for (let i = 0; i < count; i += 1) {
     const a = Math.random() * Math.PI * 2;
     const speed = randomRange(18, 70);
@@ -303,7 +304,7 @@ function spawnSparkles(x, y, count, colors = ['#ffe36e', '#fff7c2', '#8ff6ff']) 
 }
 
 function spawnConfetti(x, y, count = 46) {
-  const colors = ['#ffd23f', '#ef5a63', '#4fd1c5', '#8e6be8', '#fff1a6', '#ff9edb', '#8ff6ff'];
+  const colors = ['#ffd23f', '#ff6b5e', '#6fe3c0', '#a78bfa', '#fff1a6', '#ff9edb', '#7bdcff'];
   for (let i = 0; i < count; i += 1) {
     addParticle({
       x: x + randomRange(-46, 46),
@@ -333,7 +334,7 @@ function spawnDustCloud(x, y, count = 6) {
       maxLife: 0.55,
       shape: 'dust',
       size: pickOne([2, 3, 3, 4]),
-      color: 'rgba(244,230,204,0.75)',
+      color: 'rgba(255,243,214,0.65)',
     });
   }
 }
@@ -355,8 +356,8 @@ function spawnPeckEffects(reward) {
       maxLife: 0.85,
       shape: 'crumb',
       size: pickOne([2, 3, 3, 4]),
-      color: pickOne(['#e6b366', '#f6d391', '#d99a4f', '#ffe0a4']),
-      highlight: '#fff3d1',
+      color: pickOne(['#e8b45a', '#ffd77e', '#c88a24', '#ffe6a0']),
+      highlight: '#fff8dc',
     });
   }
   addParticle({
@@ -368,7 +369,7 @@ function spawnPeckEffects(reward) {
     life: 0.55,
     maxLife: 0.55,
     shape: 'feather',
-    color: '#f7ddb0',
+    color: '#fff3d6',
   });
   spawnDustCloud(impactX - 4, ay - 3, 4);
 
@@ -382,7 +383,7 @@ function spawnPeckEffects(reward) {
     life: 0.85,
     maxLife: 0.85,
     text: `+${formatReward(reward)}`,
-    color: runtime.frenzy >= 10 ? '#ffe36e' : hot ? '#fff1a6' : '#fff7e6',
+    color: runtime.frenzy >= 10 ? '#ffd23f' : hot ? '#fff1a6' : '#fff3d6',
     size: runtime.frenzy >= 10 ? 18 : hot ? 16 : 15,
   });
 }
@@ -390,8 +391,8 @@ function spawnPeckEffects(reward) {
 function spawnBuyEffects() {
   const x = PIGEON_ANCHOR.x;
   const y = PIGEON_ANCHOR.y - 45;
-  runtime.ring = { x, y, age: 0, maxAge: 0.55, rx: 46, ry: 42, color: '#ffe36e' };
-  spawnSparkles(x, y, 8, ['#ffe36e', '#fff7c2', '#8ff6ff']);
+  runtime.ring = { x, y, age: 0, maxAge: 0.55, rx: 46, ry: 42, color: '#ffd23f' };
+  spawnSparkles(x, y, 8, ['#ffd23f', '#fff8dc', '#7bdcff']);
   runtime.shake = Math.min(4, runtime.shake + 0.8);
 }
 
@@ -558,10 +559,10 @@ function celebrateEvolution(stage, index) {
     maxAge: 0.95,
     rx: 82,
     ry: 64,
-    color: index === 7 ? '#8ff6ff' : '#ffe36e',
+    color: index === 7 ? '#7bdcff' : '#ffd23f',
   };
   spawnConfetti(PIGEON_ANCHOR.x, 148, 72);
-  spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 46, 22, ['#ffe36e', '#fff7c2', '#ff9edb', '#8ff6ff']);
+  spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 46, 22, ['#ffd23f', '#fff8dc', '#ff9edb', '#7bdcff']);
   showBanner('EVOLUTION!', stage.name, stage.desc, 3800);
   sound.evolution();
   renderBrand();
@@ -631,7 +632,7 @@ function peck(perfNow = performance.now()) {
 
   if (runtime.frenzy >= FRENZY_MAX && !runtime.wasFrenzyMax) {
     runtime.wasFrenzyMax = true;
-    runtime.ring = { x: PIGEON_ANCHOR.x + 12, y: PIGEON_ANCHOR.y - 44, age: 0, maxAge: 0.6, rx: 52, ry: 46, color: '#ffe36e' };
+    runtime.ring = { x: PIGEON_ANCHOR.x + 12, y: PIGEON_ANCHOR.y - 44, age: 0, maxAge: 0.6, rx: 52, ry: 46, color: '#ffd23f' };
     addFloater({
       x: PIGEON_ANCHOR.x,
       y: PIGEON_ANCHOR.y - 104,
@@ -641,10 +642,10 @@ function peck(perfNow = performance.now()) {
       life: 1.1,
       maxLife: 1.1,
       text: 'FEEDING FRENZY!',
-      color: '#ffe36e',
+      color: '#ffd23f',
       size: 16,
     });
-    spawnSparkles(PIGEON_ANCHOR.x + 10, PIGEON_ANCHOR.y - 46, 10, ['#ffe36e', '#fff7c2']);
+    spawnSparkles(PIGEON_ANCHOR.x + 10, PIGEON_ANCHOR.y - 46, 10, ['#ffd23f', '#fff8dc']);
     sound.ding();
   } else if (runtime.frenzy < FRENZY_MAX) {
     runtime.wasFrenzyMax = false;
@@ -770,10 +771,10 @@ function spawnEvent(now = Date.now(), forcedType = null) {
       life: 1.5,
       maxLife: 1.5,
       text: '-40% PRODUCTION',
-      color: '#ff9b9b',
+      color: '#ff8377',
       size: 16,
     });
-    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 40, age: 0, maxAge: 0.7, rx: 54, ry: 44, color: '#ff7b7b' };
+    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 40, age: 0, maxAge: 0.7, rx: 54, ry: 44, color: '#ff8377' };
     spawnDustCloud(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 20, 10);
     sound.eventAlert('bad');
   } else if (type === 'golden') {
@@ -826,7 +827,7 @@ function handleEventClaim() {
     const { reward } = claimRewardEvent(state, 'sandwich', now, stats);
     sound.win();
     runtime.shake = 5;
-    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 40, age: 0, maxAge: 0.8, rx: 70, ry: 52, color: '#ffe36e' };
+    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 40, age: 0, maxAge: 0.8, rx: 70, ry: 52, color: '#ffd23f' };
     addFloater({
       x: PIGEON_ANCHOR.x,
       y: PIGEON_ANCHOR.y - 102,
@@ -837,10 +838,10 @@ function handleEventClaim() {
       maxLife: 1.8,
       text: `+${formatNumber(reward)}`,
       sub: 'DROPPED SANDWICH!',
-      color: '#ffe36e',
+      color: '#ffd23f',
       size: 20,
     });
-    spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 45, 16, ['#ffe36e', '#fff7c2', '#ff9edb', '#8ff6ff']);
+    spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 45, 16, ['#ffd23f', '#fff8dc', '#ff9edb', '#7bdcff']);
     spawnConfetti(PIGEON_ANCHOR.x, 150, 44);
     showToast({
       kind: 'info',
@@ -857,8 +858,8 @@ function handleEventClaim() {
   if (ev.type === 'oldLady') {
     claimRewardEvent(state, 'oldLady', now, stats);
     sound.ding();
-    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 42, age: 0, maxAge: 0.8, rx: 62, ry: 50, color: '#a5ffb0' };
-    spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 48, 16, ['#a5ffb0', '#ffe36e', '#fff7c2']);
+    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 42, age: 0, maxAge: 0.8, rx: 62, ry: 50, color: '#6fe3c0' };
+    spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 48, 16, ['#6fe3c0', '#ffd23f', '#fff8dc']);
     addFloater({
       x: PIGEON_ANCHOR.x,
       y: PIGEON_ANCHOR.y - 102,
@@ -869,7 +870,7 @@ function handleEventClaim() {
       maxLife: 1.7,
       text: 'PRODUCTION x2!',
       sub: '30 seconds',
-      color: '#a5ffb0',
+      color: '#6fe3c0',
       size: 18,
     });
     showToast({
@@ -917,7 +918,7 @@ function collectGolden(now = Date.now()) {
 
   sound.golden();
   runtime.shake = 4;
-  runtime.ring = { x: gx, y: gy, age: 0, maxAge: 0.8, rx: 56, ry: 50, color: '#ffe36e' };
+  runtime.ring = { x: gx, y: gy, age: 0, maxAge: 0.8, rx: 56, ry: 50, color: '#ffd23f' };
   addFloater({
     x: gx,
     y: gy - 28,
@@ -928,10 +929,10 @@ function collectGolden(now = Date.now()) {
     maxLife: 1.9,
     text: `+${formatNumber(reward)}`,
     sub: 'GOLDEN CRUMB! +1% FOREVER',
-    color: '#ffe36e',
+    color: '#ffd23f',
     size: 19,
   });
-  spawnSparkles(gx, gy, 20, ['#ffe36e', '#fff7c2', '#ffffff']);
+  spawnSparkles(gx, gy, 20, ['#ffd23f', '#fff8dc', '#fff3d6']);
   spawnConfetti(gx, gy, 28);
   showToast({
     kind: 'info',
@@ -1239,7 +1240,7 @@ function endGull(now = Date.now()) {
     sound.win();
     runtime.shake = 5;
     spawnConfetti(PIGEON_ANCHOR.x, 150, 46);
-    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 42, age: 0, maxAge: 0.8, rx: 64, ry: 52, color: '#8ff6ff' };
+    runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 42, age: 0, maxAge: 0.8, rx: 64, ry: 52, color: '#7bdcff' };
   } else {
     const steal = getGullSteal(stats, state.crumbs);
     state.crumbs = Math.max(0, state.crumbs - steal);
@@ -1256,7 +1257,7 @@ function endGull(now = Date.now()) {
         life: 1.5,
         maxLife: 1.5,
         text: `-${formatNumber(steal)} crumbs`,
-        color: '#ff9b9b',
+        color: '#ff8377',
         size: 18,
       });
     }
@@ -1384,7 +1385,7 @@ function tryBuy(id) {
     life: 0.9,
     maxLife: 0.9,
     text: `+${formatWhole(result.qty)} ${def.name}`,
-    color: '#ffe36e',
+    color: '#ffd23f',
     size: 15,
   });
   afterReward();
@@ -2008,7 +2009,7 @@ function settingsModalHtml() {
           <output id="sound-volume-value" class="audio-value" for="sound-volume">${clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume)}%</output>
         </div>
       </div>
-      <p class="audio-credit">Music: &ldquo;Napping on a Cloud&rdquo; by congusbongus, CC0 1.0. Sound effects from OpenGameArt (CC0). Full credits are in CREDITS.md.</p>
+      <p class="audio-credit">Music: &ldquo;Napping on a Cloud&rdquo; by congusbongus, CC0 1.0. Sound effects from OpenGameArt (CC0). Pigeon art: &ldquo;Bird&rdquo; by rmazanek / inmenus, CC0 1.0 (recoloured); small pigeons: &ldquo;Pigeon (Blue Bird Rework)&rdquo; by Onno Timmerman (Enquest) &amp; Jordan Irwin (AntumDeluge), CC-BY 4.0 (recoloured). Full credits are in CREDITS.md.</p>
     </section>
     <section class="modal-section danger-zone">
       <h3 class="section-title">Danger zone</h3>
@@ -2108,8 +2109,8 @@ function equipCosmeticAndRefresh(id) {
     return;
   }
   sound.click();
-  runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 44, age: 0, maxAge: 0.6, rx: 50, ry: 44, color: '#ffe36e' };
-  spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 48, 10, ['#ffe36e', '#fff7c2', '#ff9edb']);
+  runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 44, age: 0, maxAge: 0.6, rx: 50, ry: 44, color: '#ffd23f' };
+  spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 48, 10, ['#ffd23f', '#fff8dc', '#ff9edb']);
   renderBrand();
   processAchievements();
   updateAllUI();
@@ -2150,10 +2151,10 @@ function doMigrate() {
     `Permanent production bonus: +${getFeatherPercent(state.feathers)}%`,
     4600
   );
-  runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 44, age: 0, maxAge: 1.1, rx: 88, ry: 68, color: '#8ff6ff' };
+  runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 44, age: 0, maxAge: 1.1, rx: 88, ry: 68, color: '#7bdcff' };
   runtime.shake = 6;
   spawnConfetti(PIGEON_ANCHOR.x, 148, 84);
-  spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 46, 26, ['#ffe36e', '#fff7c2', '#8ff6ff', '#ff9edb']);
+  spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 46, 26, ['#ffd23f', '#fff8dc', '#7bdcff', '#ff9edb']);
   renderBrand();
   updateStageChip();
 
@@ -2575,4 +2576,6 @@ function init() {
   window.requestAnimationFrame(gameLoop);
 }
 
-init();
+// Wait for the licensed sprites (or their load failure) before the first UI
+// render, so stage portraits and the brand pigeon use the art right away.
+preloadPigeonArt().then(init);

@@ -11,6 +11,7 @@ A pixel-art incremental clicker game. Help one scruffy street pigeon rise from z
 - 10 upgrades with x1, x10 and Max buy modes, plus Migration prestige and Feathers.
 - 6 park events, including bread truck and seagull mini-games, golden crumbs and a shopkeeper.
 - 13 achievements, offline earnings, automatic saving and licensed music and sound effects.
+- Licensed pixel-art pigeons (rmazanek CC0 1.0; AntumDeluge CC-BY 4.0) in a late-dusk park palette matched to the page UI.
 - Built with plain JavaScript, Canvas and CSS. No game engine and no runtime dependencies.
 
 ## How to play
@@ -98,6 +99,14 @@ First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baro
 - **Settings → Audio** has separate Music and Sound effects mute buttons (`aria-pressed`) and 0–100% volume sliders. Changes apply immediately and are saved in the save file. Reset all progress keeps these audio settings.
 - If a sound effect fails to load, the engine falls back to the soft click. If the music file fails to load, the game stays silent but fully playable. Failures never throw or break gameplay.
 
+## Art
+
+- The park window is set at late dusk so it sits inside the dark navy, purple and gold UI: deep indigo and violet sky with a warm gold glow on the horizon, a UI-gold sun/moon with a gold halo, dusty-lavender clouds, navy and purple buildings with gold lit windows, deep teal-green trees, hedge and lawn with gold rim light, a warm brown and gold cobbled path, a gold lantern glow, and a grey-blue pigeon with lavender shadows and gold wing streaks. Colours come from the page CSS variables in `src/style.css`. Every prop keeps its exact position, size and behaviour.
+- The hero pigeon is the licensed "Bird" sprite by rmazanek / inmenus (CC0 1.0), cropped to its Idle Stand and Idle Peck rows and palette-swapped to the dusk, fed and cosmic colours. It is drawn at 2× with smoothing off; Idle Stand frames make the idle and Idle Peck frames follow the existing peck timing. The small Pigeon Friends and Pigeon Army birds use "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge) (CC-BY 4.0), palette-swapped to the same dusk colours and drawn at 1×.
+- All evolution accessories (cape, chain, tie, sunglasses, hat, crowns, cosmetics), the park backdrop and props, the event markers, particles, floaters and UI icons stay drawn in code. The old code-drawn pigeon body is kept only as a fallback if a sprite file fails to load. `assets/art/source/` holds the unchanged original sheets; `scripts/recolor-art.mjs` rebuilds the game files with a crop and palette swap only. No AI-generated art is used.
+- Credits for every art file, author, licence, source link and modification are in [`CREDITS.md`](CREDITS.md) and in the in-game Settings credit line.
+- With `prefers-reduced-motion: reduce`, the idle sprite uses its still first frame, particles, confetti, floaters and ambient motion stay off, and screen shake is disabled.
+
 ## Saving and recovery
 
 - Save key: `pigeon-clicker-save-v1`, format version 1, in `localStorage`. A full save is about 700–1000 bytes and does not grow over time.
@@ -132,7 +141,7 @@ Open http://localhost:3000.
 
 ```bash
 npm run build      # production build in dist/
-npm test           # 66 Node tests: economy, saves and save integrity, offline, events, achievements, reset, audio settings, simulation, formatting
+npm test           # 69 Node tests: economy, saves and save integrity, offline, events, achievements, reset, audio settings, art assets, simulation, formatting
 npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 ```
 
@@ -147,15 +156,17 @@ npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 | --- | --- |
 | `src/game.js` | Pure game rules: tuning tables, production math, upgrades, evolution, offline earnings, Migration, events and mini-game rewards, achievements, save validation and migration |
 | `src/main.js` | DOM rendering, input, modals, mini-game UI, frame loop, autosave and error messages |
-| `src/art.js` | Pixel-art pigeon, park background cache, scene rendering, particles and floaters |
+| `src/art.js` | Late-dusk park background cache (code-drawn, UI palette), licensed pigeon sprites, scene rendering, particles and floaters |
 | `src/icons.js`, `src/pixel.js` | Pixel icon set and drawing helpers |
 | `src/audio.js` | Licensed audio engine: looping music, pooled effects, autoplay unlock, volume/mute syncing and load-failure fallback |
 | `assets/audio/` | Real licensed OGG files: `music-napping-on-a-cloud.ogg` and `sfx-*.ogg` sound effects |
+| `assets/art/` | Game-ready licensed pigeon sprites (`hero-pigeon-*.png`, `small-pigeon-dusk.png`) and the unchanged source sheets in `assets/art/source/` |
 | `src/format.js` | Number, rate, duration, percent and multiplier formatting |
 | `src/style.css` | Layout, theme, phone/landscape rules, touch targets and reduced motion |
 | `index.html` | Static page shell, landmarks, ARIA attributes and modal container |
 | `scripts/simulate.mjs` | Tuning simulation exported for tests and runnable from the CLI |
-| `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, simulation and formatting |
+| `scripts/recolor-art.mjs` | Rebuilds the licensed pixel-art sprites (crop + palette swap) from `assets/art/source/` |
+| `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, audio, art assets, simulation and formatting |
 | `worker.js`, `freebuff-site.json` | Static asset Worker and Sites deploy manifest |
 | `CREDITS.md`, `AGENTS.md`, `CHANGELOG.md` | Audio/font credits and licences, working rules and change history |
 
@@ -169,6 +180,8 @@ Full details for every file, including authors, licences, source links and forma
 
 - **Music:** "Napping on a Cloud" by congusbongus, CC0 1.0 (public domain dedication), <https://opengameart.org/content/napping-on-a-cloud>. The original OGG Vorbis file is used unchanged.
 - **Sound effects:** CC0 1.0 from OpenGameArt: farfadet46 (peck pop), Spring Spring (purchase jingle), Robin Lamb (chimes), Fupi (Plingy Coin and Win Jingle), 0new4y (lose trumpet), congusbongus (evolution chime), mdkieran (achievement), Kenney / kenney.nl (soft UI click).
+- **Pixel art (hero pigeon):** "Bird" by rmazanek / inmenus, CC0 1.0, <https://opengameart.org/content/bird-2>. Cropped to Idle Stand and Idle Peck and palette-swapped to the dusk, fed and cosmic colours (`scripts/recolor-art.mjs`).
+- **Pixel art (small pigeons):** "Pigeon (Blue Bird Rework)" by Onno Timmerman (Enquest) & Jordan Irwin (AntumDeluge), CC-BY 4.0, <https://opengameart.org/content/pigeon-blue-bird-rework>. Palette-swapped to the dusk colours.
 - **Fonts:** **Pixelify Sans** and **Nunito** are bundled locally from Google Fonts under the SIL Open Font License 1.1.
-- All pixel art is drawn in code (`src/art.js`, `src/icons.js`, `src/pixel.js`). The favicon is original SVG.
+- The park backdrop and props, evolution accessories, event markers, particles and UI icons (`src/art.js`, `src/icons.js`, `src/pixel.js`) are drawn in code. The favicon is original SVG.
 - Built with [Vite](https://vite.dev/) as a development and build tool.
