@@ -2,6 +2,25 @@
 
 All notable changes to PIGEON CLICKER are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Name Card Heading Fix (2026-12-31)
+
+### Fixed
+
+- Rename card heading ("Change your player name") at 320 and 390 px: the gold kicker and the heading now sit in a shrinkable `.modal-heading-copy` column (`min-width: 0`), and the heading uses `overflow-wrap: anywhere` with `text-wrap: balance`, so it wraps into two clean lines inside the card and never runs under the close button or off the right edge. The kicker has a taller line box and a 4 px gap, so it no longer touches the heading.
+- All modal headings (name pick, rename, Trophies, Settings, Migration, welcome back) now share the same header rules and class names: `.modal-heading` can shrink, `.modal-heading-copy` holds the kicker and heading, and both the kicker and heading can break long words instead of clipping. At 460 px and below the heading is 21 px, the kicker 11 px and header gaps are 8 px; at 350 px and below the heading is 19 px, the kicker 10.5 px, the icon 42 px and the count chip is smaller. Desktop and landscape keep the same look with a slightly taller heading line and kicker gap.
+- No change to the first-play name card wording, name rules, Worker, scores, gameplay, saves or the Live Scores panel.
+
+### Added
+
+- `tests/modal-layout.test.js`: layout checks that read the real CSS values and the real modal titles from `src/main.js`, measure the bundled Pixelify Sans advance widths, and assert at 320 and 390 px that every kicker and heading word and wrapped line fits inside the card next to the icon and close button, that the rename heading wraps to two lines, and that the CSS and markup keep the heading column shrinkable and wrapping.
+
+### Checks
+
+- `npm test`: 108 tests pass (102 before; 6 new modal layout tests in `tests/modal-layout.test.js`). `npm run build`: passes, emits `dist/assets/index-BMiMKISc.js` and `dist/assets/index-adOSZnSr.css`.
+- Preview and production both serve the new build. Browser checks on production at 1440x900, 390x844, 844x390 and 320x568: first-play name card, rename card, Trophies, Migration and Settings headings measured against the card, icon, count chip and close button: every heading and kicker fits, no line overlaps the close button or count chip, the kicker clears the first heading line, zero console errors, zero failed requests and no horizontal overflow. Rename heading at 390 px wraps to two lines (134 px and 131 px in a 236 px column); at 320 px two lines (121 px and 119 px in a 170 px column); Migration at 320 px takes three clean lines.
+- Screenshots in `live-shots/` (`prod-fix-390-rename.png`, `prod-fix-320-*.png`, `prod-fix-844-rename.png`, `prod-fix-1440-rename.png`, plus preview shots); one Discord update posted with the 390 px rename card.
+- The four friendly names claimed during the production live checks (`Desk Fix 1440`, `Phone Fix 390`, `Wide Fix 844`, `Tiny Fix 320`) remain on the live board with 0 crumbs and sort below real players.
+
 ## [Unreleased] — Live Scores, Player Count and Player Names (2026-12-31)
 
 ### Added

@@ -156,7 +156,7 @@ Open http://localhost:3000.
 
 ```bash
 npm run build      # production build in dist/
-npm test           # 102 Node tests: economy, saves and save integrity, offline, events, achievements, reset, audio settings, art assets, simulation, formatting, name rules, Live Scores and the Worker handler
+npm test           # 108 Node tests: economy, saves and save integrity, offline, events, achievements, reset, audio settings, art assets, simulation, formatting, name rules, Live Scores, the Worker handler and modal heading layout
 npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 ```
 
@@ -183,7 +183,7 @@ npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 | `index.html` | Static page shell, landmarks, ARIA attributes and modal container |
 | `scripts/simulate.mjs` | Tuning simulation exported for tests and runnable from the CLI |
 | `scripts/recolor-art.mjs` | Rebuilds the licensed pixel-art sprites (crop + palette swap) from `assets/art/source/` |
-| `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, audio, art assets, simulation, formatting, name rules, Live Scores client and Worker handler |
+| `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, audio, art assets, simulation, formatting, name rules, Live Scores client, Worker handler and modal heading layout at 320 and 390 px |
 | `worker.js`, `worker/live.js`, `worker/d1-store.js`, `worker/names.js` | Sites Worker: serves `dist/` and the `/api/presence` and `/api/scores` routes; the live handler with an in-memory store for tests, the D1 store and the shared name rules |
 | `worker/index.js`, `worker/wrangler.toml`, `worker/README.md` | Optional standalone Cloudflare Worker entry, config and deploy notes for the live service |
 | `freebuff-site.json` | Sites deploy manifest (Worker entry, modules and `dist/` assets) |

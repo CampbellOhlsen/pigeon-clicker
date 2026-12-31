@@ -1909,7 +1909,7 @@ function nameModalHtml() {
     <div class="modal-head">
       <div class="modal-heading">
         <span class="modal-hero-icon" data-pixel-icon="friends" aria-hidden="true"></span>
-        <div>
+        <div class="modal-heading-copy">
           <span class="modal-kicker">${kicker}</span>
           <h2 id="modal-title">${title}</h2>
         </div>
@@ -2214,7 +2214,7 @@ function modalHeader(kicker, title, extraRight = '', iconId = null) {
     <div class="modal-head">
       <div class="modal-heading">
         ${iconId ? `<span class="modal-hero-icon" data-pixel-icon="${iconId}" aria-hidden="true"></span>` : ''}
-        <div>
+        <div class="modal-heading-copy">
           <span class="modal-kicker">${kicker}</span>
           <h2 id="modal-title">${title}</h2>
         </div>
