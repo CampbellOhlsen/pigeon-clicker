@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1729" />
+    <meta
+      name="description"
+      content="PIGEON CLICKER: help one scruffy street pigeon peck its way from zero crumbs to Intergalactic Bread Emperor."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Pigeon Clicker — From Street Scruff to Bread Overlord</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="sky-decor" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <canvas id="brand-pigeon" width="88" height="88"></canvas>
+          </div>
+          <div class="brand-copy">
+            <h1>PIGEON <span>CLICKER</span></h1>
+            <p>From street scruff to bread overlord.</p>
+          </div>
+        </div>
+
+        <nav class="top-actions" aria-label="Game menus">
+          <button id="btn-achievements" class="top-btn" type="button" title="Trophy shelf">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 4h8v2h3v3c0 2.6-1.9 4.7-4.4 5.1A5 5 0 0 1 13 16.8V19h3v2H8v-2h3v-2.2A5 5 0 0 1 9.4 14.1C6.9 13.7 5 11.6 5 9V6h3V4Zm-1 4v1c0 1.5.9 2.8 2.2 3.2A5 5 0 0 1 9 11V8H7Zm10 0h-2v3a5 5 0 0 1-.2 1.2C16.1 11.8 17 10.5 17 9V8Z" />
+            </svg>
+            <span class="btn-label">Trophies</span>
+            <span id="ach-count" class="badge">0/13</span>
+          </button>
+          <button id="btn-migration" class="top-btn top-btn-feather" type="button" title="Migration: prestige for permanent feathers">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.5 3.5c-6.2.2-11.3 2.4-14 5.9-1.9 2.5-2 5.2-1.4 7.3l-1.6 2.7 1.7 1 1.9-2.4c1 .2 2 .2 3.1 0V21h2v-4.2c4-2.2 7.2-6.9 8.3-13.3Zm-4.7 4.1-8.2 7.2-.8-.9 8.2-7.2.8.9Z" />
+            </svg>
+            <span class="btn-label">Migration</span>
+            <span id="feather-count" class="badge">0</span>
+          </button>
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="Mute sound" title="Sound on">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9h4l5-4v14l-5-4H4V9Z" />
+              <path class="sound-waves" d="M16 8.5c1.5 1.5 1.5 5.5 0 7M19 5.8c3.2 3.2 3.2 9.2 0 12.4" />
+              <path class="sound-slash" d="M5 4l15 16" />
+            </svg>
+          </button>
+          <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10.3 2h3.4l.6 2.5c.6.2 1.2.5 1.7.9l2.4-.8 1.7 2.9-1.9 1.7c.1.6.1 1.2 0 1.8l1.9 1.7-1.7 2.9-2.4-.8c-.5.4-1.1.7-1.7.9l-.6 2.5h-3.4l-.6-2.5c-.6-.2-1.2-.5-1.7-.9l-2.4.8-1.7-2.9 1.9-1.7a8 8 0 0 1 0-1.8L3.9 7.5l1.7-2.9 2.4.8c.5-.4 1.1-.7 1.7-.9l.6-2.5Zm1.7 6.3a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4Z" />
+            </svg>
+          </button>
+        </nav>
+      </header>
+
+      <section class="statbar" aria-label="Pigeon statistics">
+        <div class="stat stat-main">
+          <span class="stat-label">Crumb stash</span>
+          <strong id="stat-crumbs">0</strong>
+          <span class="stat-sub" id="stat-lifetime">Lifetime: 0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Per click</span>
+          <strong id="stat-click">+1</strong>
+          <span class="stat-sub" id="stat-click-sub">Frenzy x1.00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Per second</span>
+          <strong id="stat-cps">+0</strong>
+          <span class="stat-sub" id="stat-cps-sub">Hire some help below</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Multiplier</span>
+          <strong id="stat-mult">x1.00</strong>
+          <span class="stat-sub" id="stat-mult-sub">Street pigeon tier</span>
+        </div>
+      </section>
+
+      <main class="game-grid">
+        <section class="left-col" aria-label="Park and pigeon">
+          <div class="scene-frame" id="scene-frame">
+            <canvas
+              id="scene"
+              width="480"
+              height="270"
+              tabindex="0"
+              role="button"
+              aria-label="Peck the pigeon to collect crumbs. Press Space or Enter to peck."
+            ></canvas>
+
+            <div class="stage-chip" id="stage-chip">
+              <span class="stage-num" id="stage-num">STAGE 1</span>
+              <span class="stage-title" id="stage-name">Scruffy Street Pigeon</span>
+            </div>
+
+            <div class="hint" id="peck-hint">
+              <span class="hint-bounce">Tap the pigeon to peck!</span>
+            </div>
+
+            <div class="frenzy" id="frenzy-meter" aria-label="Feeding frenzy meter">
+              <span class="frenzy-label">FRENZY</span>
+              <span class="frenzy-pips" id="frenzy-pips" aria-hidden="true"></span>
+              <span class="frenzy-value" id="frenzy-value">x1.00</span>
+            </div>
+
+            <div class="event-banner" id="event-banner" hidden></div>
+            <div class="event-overlay" id="event-overlay" hidden></div>
+            <div class="evolve-banner" id="evolve-banner" hidden></div>
+          </div>
+
+          <div class="effects-row" id="effects-row" hidden></div>
+
+          <section class="panel evo-panel" aria-label="Pigeon evolution">
+            <div class="panel-head evo-head">
+              <div>
+                <h2>Pigeon Evolution</h2>
+                <p class="muted" id="evo-next-text">Next: Well-Fed Pigeon</p>
+              </div>
+              <span class="evo-count" id="evo-count">1 / 8</span>
+            </div>
+            <div class="evo-progress" role="progressbar" aria-label="Progress to next evolution" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="evo-progress">
+              <div class="evo-progress-fill" id="evo-progress-fill"></div>
+            </div>
+            <div class="evolution-strip" id="evolution-strip"></div>
+          </section>
+        </section>
+
+        <aside class="panel upgrades-panel" aria-label="Upgrades">
+          <div class="panel-head upgrades-head">
+            <div>
+              <h2>Pigeon Enterprises</h2>
+              <p class="muted">Invest crumbs. Rule the park.</p>
+            </div>
+            <div class="buy-modes" role="group" aria-label="Buy amount">
+              <button class="buy-mode is-active" type="button" data-qty="1">x1</button>
+              <button class="buy-mode" type="button" data-qty="10">x10</button>
+              <button class="buy-mode" type="button" data-qty="max">Max</button>
+            </div>
+          </div>
+          <div class="upgrade-list" id="upgrade-list"></div>
+          <div class="upgrades-foot">
+            <span class="save-dot" id="save-dot"></span>
+            <span id="save-status">Auto-save on</span>
+            <span class="foot-tip">Tip: peck fast to fill Frenzy.</span>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="page-foot">
+        <span>Pigeon Clicker</span>
+        <span class="foot-sep">/</span>
+        <span>No crumbs were wasted in the making of this empire.</span>
+      </footer>
+    </div>
+
+    <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+      <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
