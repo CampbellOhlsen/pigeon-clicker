@@ -744,12 +744,17 @@ export function createPortraitCanvas(stage, cosmetic = null, time = 0.9) {
 
 let backgroundCache = null;
 
+const PATH_TOP = 148;
+const PATH_BOTTOM = 270;
+
 function pathBounds(y) {
-  const t = clamp((y - 164) / 106, 0, 1);
-  const sway = Math.sin(t * Math.PI);
+  // The path reaches the top of the lawn (y 148). Above the hedge line (y 164)
+  // the same fan angle carries on, so the path narrows into the hedge gap.
+  const s = (y - 164) / 106;
+  const sway = Math.sin(clamp(s, 0, 1) * Math.PI);
   return {
-    left: 190 - 150 * t + 8 * sway,
-    right: 292 + 148 * t - 6 * sway,
+    left: 190 - 150 * s + 8 * sway,
+    right: 292 + 148 * s - 6 * sway,
   };
 }
 
@@ -1146,8 +1151,10 @@ function buildBackground() {
     }
   }
 
-  // Path: fill the mortar, then clip cobblestones to the curving path edge.
-  for (let y = 164; y < 270; y += 1) {
+  // Path: fill the mortar from the top of the lawn, then lay cobblestones in
+  // path space (u across the path, rows in perspective), so every stone and
+  // joint fans out along the path angle and grows toward the viewer.
+  for (let y = PATH_TOP; y < PATH_BOTTOM; y += 1) {
     const b = pathBounds(y);
     P(ctx, b.left - 2, y, 4, 1, '#17303c');
     P(ctx, b.right - 1, y, 4, 1, '#17303c');
@@ -1157,43 +1164,58 @@ function buildBackground() {
   const stoneHi = ['#c9954e', '#bd8a48', '#d4a257', '#b07f44'];
   const stoneSh = ['#4b3329', '#453025', '#50372b'];
   const stoneRng = makeRng(2024);
-  for (let row = 0; row < 8; row += 1) {
-    const y0 = 166 + row * 15;
-    const offset = row % 2 === 0 ? 0 : 16;
-    for (let col = -1; col < 16; col += 1) {
-      const x0 = 20 + offset + col * 32;
-      if (x0 > 466) break;
+  const STONE_ROWS = 8;
+  const STONES_ACROSS = 9;
+  const rowY = (k) => PATH_TOP + (PATH_BOTTOM - PATH_TOP) * Math.pow(k / STONE_ROWS, 1.45);
+  for (let row = 0; row < STONE_ROWS; row += 1) {
+    const yStart = Math.floor(rowY(row)) + 1;
+    const yEnd = Math.floor(rowY(row + 1));
+    if (yEnd <= yStart) continue;
+    const offset = row % 2 === 0 ? 0 : 0.5;
+    for (let col = -1; col <= STONES_ACROSS; col += 1) {
+      const u0 = (col + offset) / STONES_ACROSS;
+      const u1 = (col + 1 + offset) / STONES_ACROSS;
+      if (u1 <= 0 || u0 >= 1) continue;
       const ci = Math.floor(stoneRng() * stoneCols.length);
       const hi = stoneHi[Math.floor(stoneRng() * stoneHi.length)];
       const sh = stoneSh[Math.floor(stoneRng() * stoneSh.length)];
-      for (let ry = 0; ry < 12; ry += 1) {
-        const yy = y0 + ry;
-        if (yy >= 270) break;
+      for (let yy = yStart; yy < yEnd; yy += 1) {
+        if (yy >= PATH_BOTTOM) break;
         const b = pathBounds(yy);
-        const left = Math.max(x0 + 1, Math.ceil(b.left) + 2);
-        const right = Math.min(x0 + 29, Math.floor(b.right) - 2);
+        const w = b.right - b.left;
+        const L = b.left + u0 * w;
+        const R = b.left + u1 * w;
+        const left = Math.max(Math.ceil(L) + 1, Math.ceil(b.left) + 2);
+        const right = Math.min(Math.ceil(R), Math.floor(b.right) - 2);
         if (right <= left) continue;
+        const h = yEnd - yStart;
         let color = stoneCols[ci];
-        if (ry === 0) color = hi;
-        else if (ry === 10) color = sh;
-        else if (ry === 11) color = '#3a2926';
+        if (yy === yStart) color = hi;
+        else if (yy === yEnd - 1) color = '#3a2926';
+        else if (h >= 6 && yy === yEnd - 2) color = sh;
         P(ctx, left, yy, right - left, 1, color);
+        // Lit left joint and shaded right joint follow the fan angle.
+        if (right - left >= 4 && yy > yStart && yy < yEnd - 1) {
+          P(ctx, left, yy, 1, 1, hi);
+          P(ctx, right - 1, yy, 1, 1, sh);
+        }
       }
-      // Occasional crack or pebble.
+      // Occasional crack or pebble, placed in path space.
       if (stoneRng() < 0.28) {
-        const bx2 = x0 + 8 + Math.floor(stoneRng() * 12);
-        const by2 = y0 + 5 + Math.floor(stoneRng() * 4);
-        const b = pathBounds(by2);
-        if (bx2 > b.left + 5 && bx2 < b.right - 5) {
-          P(ctx, bx2, by2, 1, 3, sh);
-          if (stoneRng() < 0.5) P(ctx, bx2 + 1, by2 + 1, 2, 1, sh);
+        const cu = u0 + 0.25 + stoneRng() * 0.5;
+        const cy = yStart + Math.floor((yEnd - yStart) * (0.3 + stoneRng() * 0.35));
+        const b = pathBounds(cy);
+        const bx2 = Math.floor(b.left + cu * (b.right - b.left));
+        if (cy < yEnd - 1 && bx2 > b.left + 5 && bx2 < b.right - 5) {
+          P(ctx, bx2, cy, 1, 2, sh);
+          if (stoneRng() < 0.5) P(ctx, bx2 + 1, cy, 2, 1, sh);
         }
       }
     }
   }
   // Grass blades hugging the path edges.
   const edgeRng = makeRng(88);
-  for (let y = 174; y < 268; y += 9) {
+  for (let y = 156; y < 268; y += 9) {
     const b = pathBounds(y);
     const lx = Math.round(b.left) - 3;
     const rx = Math.round(b.right) + 1;

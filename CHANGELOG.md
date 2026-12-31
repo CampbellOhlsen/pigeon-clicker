@@ -2,6 +2,19 @@
 
 All notable changes to PIGEON CLICKER are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Path to the Top of the Lawn and Angled Cobblestones (2026-12-31)
+
+### Changed
+
+- The park path now starts at the top of the lawn texture (`PATH_TOP = 148`, the same top edge as the grass at y 148) instead of at the hedge line (y 164). Above the hedge line the same fan angle carries on, so the path narrows into the hedge gap and no longer leaves a grass strip above it. The path edge grass blades now run along the upper section too.
+- Cobblestones are now laid in path space: columns are a fixed fraction of the path width and rows grow toward the viewer with perspective (`STONE_ROWS = 8`, `STONES_ACROSS = 9`, staggered every other row). Every stone, lit left joint, shaded right joint, top highlight, bottom shadow and pebble fan out along the path angle and widen as the path widens, instead of using screen-aligned 32×12 bricks. The mortar, edge outlines, palette and path shape below the hedge line are unchanged. `src/art.js` only; gameplay, sprites, items, saves and UI are unchanged.
+
+### Checks
+
+- `npm test`: 108 tests pass. `npm run build`: passes, emits `dist/assets/index-82F5sgAQ.js` and `dist/assets/index-adOSZnSr.css`.
+- Rendered the real park background from `src/art.js` in the cloud browser and checked the path top reaches the top of the lawn and the cobblestones fan along the path angle.
+- Preview and production both serve the new build; live browser checks at 1440x900, 390x844, 844x390 and 320x568: zero console errors, zero failed requests, no horizontal overflow. Screenshots in `live-shots/` (`path-live-*.png`).
+
 ## [Unreleased] — Classic Park Pigeon Hero (2026-12-31)
 
 ### Changed
