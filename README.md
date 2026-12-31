@@ -1,16 +1,114 @@
-# Pigeon Clicker
+# PIGEON CLICKER
 
 A pixel-art incremental clicker game. Help one scruffy street pigeon rise from zero crumbs to Intergalactic Bread Emperor.
 
-**Play now:** https://pigeon-clicker-nhnd70.freebuff.site
+**Play now:** https://pigeon-clicker-nhnd70.freebuff.site  
+**Source:** https://github.com/CampbellOhlsen/pigeon-clicker
 
 ## Features
 
 - Peck the pigeon to earn crumbs, fill Frenzy and evolve through 8 pigeon forms.
 - 10 upgrades with x1, x10 and Max buy modes, plus Migration prestige and Feathers.
-- Park events, bread truck and seagull mini-games, golden crumbs and a shopkeeper.
+- 6 park events, including bread truck and seagull mini-games, golden crumbs and a shopkeeper.
 - 13 achievements, offline earnings, automatic saving and synthesized sound.
-- Built with plain JavaScript, Canvas and CSS. No game engine.
+- Built with plain JavaScript, Canvas and CSS. No game engine and no runtime dependencies.
+
+## How to play
+
+- **Peck:** tap or click the pigeon, or focus the park and press **Space** or **Enter**. Fast pecks fill Frenzy (up to x1.50 click power).
+- **Buy:** open Pigeon Enterprises, pick x1, x10 or Max, then choose an upgrade. Idle upgrades keep earning while the game is closed.
+- **Park events:** claim sandwiches, the old lady's x2 buff (30s) and the Golden Crumb (+1% forever). The shopkeeper cuts production by 40% for 18s. Bread Truck and Seagull Invasion open mini-games.
+- **Evolve:** run crumbs unlock 8 stages, each with a permanent production multiplier for that run.
+- **Migrate:** at 1,000,000 run crumbs, reset the run for permanent Feathers and cosmetics.
+- **Menus:** Trophies, Migration, Sound and Settings sit in the top bar. Settings explains the rules and resets all progress (with a second confirmation tap).
+- **Offline:** closing or hiding the game earns 50% of idle income, up to 8 hours. The welcome-back window reports what you earned.
+
+## Economy rules
+
+All production goes through `getStats()` in `src/game.js`, so the numbers on screen match the rewards the player receives.
+
+**Global multiplier** = stage multiplier × (1 + 0.10 × feathers) × (1 + 0.01 × golden crumbs) × event multiplier.
+
+- Old Lady Feeding Pigeons: ×2 for 30 seconds.
+- Angry Shopkeeper: ×0.6 for 18 seconds.
+- Both active together: ×1.2.
+
+**Click power** = (1 + Stronger Beak level) × (1 + 0.12 × Faster Pecking level) × global multiplier × (1 + 0.05 × Frenzy).
+
+- Frenzy has 10 pips. Each peck within 1.5s of the last adds one pip; pips decay every 190ms after the pause.
+- Event and mini-game rewards use click and idle power *without* Frenzy.
+
+**Crumbs per second** = sum of (level × upgrade cps) × global multiplier.
+
+| Upgrade | Base cost | Cost × per level | Cps per level |
+| --- | ---: | ---: | ---: |
+| Stronger Beak | 15 | 1.17 | click +1 |
+| Faster Pecking | 120 | 1.45 | click +12% |
+| Breadcrumb Trail | 60 | 1.15 | 1 |
+| Pigeon Friends |350 | 1.16 | 6 |
+| Bread Dealer | 2,200 | 1.16 | 36 |
+| Public Bin | 14,000 | 1.16 | 190 |
+| Pigeon Army | 90,000 | 1.16 | 1,100 |
+| Park Takeover | 600,000 | 1.16 | 6,500 |
+| Citywide Network | 4,500,000 | 1.16 | 40,000 |
+| Bread Dimension | 35,000,000 | 1.17 | 270,000 |
+
+- Costs use the geometric series: cost(level, qty) = ceil(base × growth^level × (growth^qty − 1) / (growth − 1)).
+- x1 buys one level, x10 buys ten and Max buys the largest affordable amount, up to 1000 levels per purchase. A defensive cap of 3000 total levels keeps every cost finite.
+
+| Stage | Name | Run crumbs | Multiplier |
+| ---: | --- | ---: | ---: |
+| 1 | Scruffy Street Pigeon | 0 | ×1 |
+| 2 | Well-Fed Pigeon | 500 | ×1.25 |
+| 3 | Fancy Pigeon | 5,000 | ×1.6 |
+| 4 | Business Pigeon | 50,000 | ×2 |
+| 5 | Rich Pigeon | 500,000 | ×2.6 |
+| 6 | Mafia Pigeon | 4,000,000 | ×3.4 |
+| 7 | Royal Pigeon | 30,000,000 | ×4.5 |
+| 8 | Intergalactic Bread Emperor | 250,000,000 | ×7.5 |
+
+**Offline earnings** = floor(idle crumbs/sec × seconds away × 0.5), with seconds capped at 28,800 (8 hours). Temporary buffs do not apply offline. A clock moved backwards or a missing timestamp gives zero, never a negative balance.
+
+**Migration** = floor(3 × √(run crumbs / 1,000,000)), available at 1,000,000 run crumbs. It resets crumbs, run crumbs, all upgrade levels and active buffs. It keeps Feathers, Golden Crumb bonus, lifetime records, achievements, best stage and stats. Each Feather gives +10% to clicks and idle income forever.
+
+**Cosmetics** unlock with total Feathers: Crimson Scarf (3), Diamond Chain (12), Golden Halo (25), Star Aura (50). They are visual only and stay unlocked forever.
+
+### Park events
+
+| Event | Effect | Weight |
+| --- | --- | ---: |
+| Dropped Sandwich | Instant reward: max(35 × click, 45 × cps, 40) | 22 |
+| Old Lady Feeding Pigeons | ×2 production for 30s | 22 |
+| Angry Shopkeeper | −40% production for 18s (applied when the event appears) | 15 |
+| Bread Truck | 8s mini-game: each tap pays max(1, 3 × click + 0.2 × cps). One or more taps counts as completed. | 16 |
+| Seagull Invasion | 10s mini-game: shoo 5 gulls. Each pays max(1, 2 × click + 0.06 × cps). Win bonus: max(35 × (click + cps), 50). A loss steals floor(min(stash, max(12 × click, 8 × cps, 5))). | 12 |
+| Golden Crumb | Tap the moving crumb (or the event button) for max(50 × click, 60 × cps, 25) and +1% production forever. | 14 |
+
+The first event comes from the four friendly events (sandwich, old lady, golden crumb, bread truck). Later events can be any of the six, and the same event never appears twice in a row. Events appear every 34–52 seconds when none is active.
+
+### Achievements (13)
+
+First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baron (10,000,000), Public Enemy (reach Mafia Pigeon), Feathered Billionaire (1,000,000,000), Peck Enthusiast (250 pecks), Golden Tongue (5 Golden Crumbs), Upgrade Addict (50 upgrade levels), Empire Builder (own all 10 upgrade types), Migration Season (complete a Migration), Fashion Icon (unlock a cosmetic), Cosmic Authority (reach Intergalactic Bread Emperor).
+
+## Saving and recovery
+
+- Save key: `pigeon-clicker-save-v1`, format version 1, in `localStorage`. A full save is about 600–900 bytes and does not grow over time.
+- Autosave runs every 4 seconds while the game is visible, and also on purchases, achievements, event results, migration, reset, hiding the tab and leaving the page.
+- Saves are validated field by field: unknown fields and IDs are dropped, numbers are clamped to finite ranges, upgrade levels are capped, saved buffs can last at most 60 seconds past load, and a save inside the future or with no `lastSeen` timestamp earns no offline crumbs.
+- Unversioned (version 0) saves are migrated by filling missing sections. Future-version saves are still normalized field by field, never trusted blindly.
+- A save that is not valid JSON, is not an object or is larger than 64 KB is treated as damaged: the game starts fresh, tells the player with the "Save data was damaged" message and writes a fresh save.
+- If browser storage is blocked or full, the game stays playable and shows "Saving unavailable" once plus "Save failed: storage blocked or full" in the shop footer. The message goes away after a later save succeeds.
+- A crash during an event loses only the event screen: events are not persisted in the save, saved crumbs and buffs stay valid, and buff end times are clamped when the save loads.
+- "Reset all progress" asks for a second tap, clears the save, and starts a fresh run while keeping the sound setting.
+
+## Accessibility and controls
+
+- Focus the park and press **Space** or **Enter** to peck; with a Golden Crumb active this catches it. Tab and Shift+Tab stay inside open dialogs; Escape closes them and focus returns to the button that opened it.
+- Mini-games move focus to their main control and then to "Back to pecking" when the result shows.
+- Touch controls are at least 44×44 px on touch screens, including mini-game buttons in compact landscape.
+- The park canvas blocks page scroll, text selection and the long-press context menu; it also uses `touch-action: none`.
+- With `prefers-reduced-motion: reduce`, CSS animation and transitions stop, and the game turns off screen shake, particles, confetti, drifting floaters, blinking and ambient canvas motion.
+- The Frenzy meter exposes `role="meter"` with its current value and text.
 
 ## Run locally
 
@@ -21,10 +119,40 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Build
-
 ```bash
-npm run build
+npm run build      # production build in dist/
+npm test           # 56 Node tests: economy, saves, offline, events, achievements, reset, simulation, formatting
+npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 ```
 
-The production files are written to `dist/`.
+- Tests use the built-in `node:test` runner (Node 20+; developed on Node 24). No test dependencies.
+- The simulation imports the same `getStats`, `getUpgradeCost`, `buyUpgrade` and `addCrumbs` functions as the game. At 5 clicks/sec it reaches Intergalactic Bread Emperor in 24m 49s.
+- `window.__PIGEON__` exposes read-only state plus helpers (`peck`, `buy`, `addCrumbs`, `forceEvent`, `claimEvent`, `openModal`, `reset`, `finishEvent`, `migrateNow`, `save`) for automated checks and debugging. It is not linked from the UI.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| `src/game.js` | Pure game rules: tuning tables, production math, upgrades, evolution, offline earnings, Migration, events and mini-game rewards, achievements, save validation and migration |
+| `src/main.js` | DOM rendering, input, modals, mini-game UI, frame loop, autosave and error messages |
+| `src/art.js` | Pixel-art pigeon, park background cache, scene rendering, particles and floaters |
+| `src/icons.js`, `src/pixel.js` | Pixel icon set and drawing helpers |
+| `src/audio.js` | WebAudio synthesized sound effects |
+| `src/format.js` | Number, rate, duration, percent and multiplier formatting |
+| `src/style.css` | Layout, theme, phone/landscape rules, touch targets and reduced motion |
+| `index.html` | Static page shell, landmarks, ARIA attributes and modal container |
+| `scripts/simulate.mjs` | Tuning simulation exported for tests and runnable from the CLI |
+| `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, simulation and formatting |
+| `worker.js`, `freebuff-site.json` | Static asset Worker and Sites deploy manifest |
+| `AGENTS.md`, `CHANGELOG.md` | Working rules and change history |
+
+## Deploying
+
+The live site is a static build served by the Sites Worker (`worker.js` returns `env.ASSETS.fetch(request)`). Run `npm run build`, deploy `dist/` with `freebuff-site.json` (preview first, then production), check the live site, and post the update to Discord. See `AGENTS.md` for the standing workflow.
+
+## Credits and licenses
+
+- **Pixelify Sans** and **Nunito** are bundled locally from Google Fonts under the SIL Open Font License 1.1.
+- All pixel art is drawn in code (`src/art.js`, `src/icons.js`, `src/pixel.js`). The favicon is original SVG.
+- All sound is synthesized at runtime with WebAudio (`src/audio.js`); no audio files are included.
+- Built with [Vite](https://vite.dev/) as a development and build tool.

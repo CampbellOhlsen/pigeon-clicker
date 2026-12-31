@@ -1487,7 +1487,7 @@ export function renderScene(ctx, state, stats, runtime, time) {
     cosmetic: state.activeCosmetic,
   });
   if (runtime.goldenToken) drawGoldenToken(ctx, runtime.goldenToken, time);
-  if (runtime.ring) {
+  if (runtime.ring && !runtime.reducedMotion) {
     const r = runtime.ring;
     const k = clamp(r.age / r.maxAge, 0, 1);
     const rx = r.rx * (0.35 + 0.65 * k);

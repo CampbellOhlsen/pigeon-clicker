@@ -3,10 +3,8 @@ import {
   ACHIEVEMENTS,
   COSMETICS,
   EVENT_DEFS,
-  EVENT_KEYS,
   EVOLUTIONS,
   FEATHER_BONUS,
-  FIRST_EVENT_KEYS,
   FRENZY_DECAY_MS,
   FRENZY_KEEP_MS,
   FRENZY_MAX,
@@ -14,24 +12,31 @@ import {
   MIGRATION_MIN_RUN,
   OFFLINE_CAP_SECONDS,
   OFFLINE_EFFICIENCY,
+  OLD_LADY_BUFF_MS,
+  SHOPKEEPER_DEBUFF_MS,
   UPGRADES,
   UPGRADE_MAP,
   addCrumbs,
   buyUpgrade,
   checkAchievements,
+  claimRewardEvent,
   clearSavedState,
   computeOffline,
   createInitialState,
   equipCosmetic,
   getFeatherPercent,
-  getFeathersForRunTotal,
+  getGullShooReward,
+  getGullSteal,
+  getGullWinBonus,
   getMigrationGain,
   getNextCosmetic,
   getPurchaseInfo,
   getStageIndex,
   getStats,
-  loadState,
+  getTruckTapReward,
   migrate,
+  pickEventType,
+  readSave,
   registerPeck,
   saveState,
 } from './game.js';
@@ -115,7 +120,10 @@ function getStorage() {
 
 const storage = getStorage();
 const bootNow = Date.now();
-const loadedState = loadState(storage, bootNow);
+const bootSave = readSave(storage, bootNow);
+const loadedState = bootSave.state;
+// 'corrupt' means a save existed but could not be read; 'blocked'/'unavailable' means storage failed.
+const bootSaveProblem = loadedState || bootSave.status === 'empty' ? null : bootSave.status;
 let state = loadedState || createInitialState(bootNow);
 let offlineReport = null;
 
@@ -164,7 +172,21 @@ const runtime = {
   hiddenAt: 0,
   lastFrenzyShown: -1,
   evoStageKey: '',
+  saveWarned: false,
+  reducedMotion: false,
 };
+
+const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+runtime.reducedMotion = !!(motionQuery && motionQuery.matches);
+if (motionQuery) {
+  const onMotionChange = (event) => {
+    runtime.reducedMotion = event.matches;
+  };
+  if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+  else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
+}
+const compactLandscapeQuery = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (max-width: 1000px) and (pointer: coarse)');
+if (bootSaveProblem === 'blocked' || bootSaveProblem === 'unavailable') runtime.saveFailed = true;
 
 state.maxStage = Math.max(state.maxStage, runtime.stageIndex);
 const upgradeCards = {};
@@ -201,7 +223,7 @@ function setText(el, text) {
 
 // Compact landscape phones have room for only one small toast under the scene.
 function isCompactLandscape() {
-  return window.matchMedia('(orientation: landscape) and (max-height: 500px) and (max-width: 1000px) and (pointer: coarse)').matches;
+  return compactLandscapeQuery.matches;
 }
 
 function hydrateIcons(root) {
@@ -218,6 +240,7 @@ function hydrateIcons(root) {
 // ---------------------------------------------------------------------------
 
 function addParticle(particle) {
+  if (runtime.reducedMotion) return;
   runtime.particles.push({
     life: 0.7,
     maxLife: 0.7,
@@ -235,7 +258,7 @@ function addParticle(particle) {
 }
 
 function addFloater(floater) {
-  runtime.floaters.push({
+  const item = {
     life: 0.9,
     maxLife: 0.9,
     vx: 0,
@@ -244,7 +267,13 @@ function addFloater(floater) {
     size: 15,
     color: '#fff7e6',
     ...floater,
-  });
+  };
+  if (runtime.reducedMotion) {
+    item.vx = 0;
+    item.vy = 0;
+    item.gravity = 0;
+  }
+  runtime.floaters.push(item);
   if (runtime.floaters.length > 36) {
     runtime.floaters.splice(0, runtime.floaters.length - 36);
   }
@@ -584,7 +613,7 @@ function afterReward(now = Date.now()) {
 // ---------------------------------------------------------------------------
 
 function peck(perfNow = performance.now()) {
-  if (runtime.overlay) return;
+  if (runtime.overlay || runtime.modal || document.hidden) return;
   registerFrenzy(perfNow);
   const stats = getStats(state, Date.now(), runtime.frenzy);
   const reward = stats.clickPower;
@@ -628,7 +657,7 @@ function peck(perfNow = performance.now()) {
 }
 
 function handleScenePointer(event) {
-  if (runtime.overlay) return;
+  if (runtime.overlay || runtime.modal) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   event.preventDefault();
   sound.unlock();
@@ -666,19 +695,6 @@ function handleSceneHover(event) {
 // ---------------------------------------------------------------------------
 // Park events
 // ---------------------------------------------------------------------------
-
-const SHOPKEEPER_DEBUFF_MS = 18000;
-const OLD_LADY_BUFF_MS = 30000;
-
-function pickWeighted(keys) {
-  const total = keys.reduce((sum, key) => sum + EVENT_DEFS[key].weight, 0);
-  let roll = Math.random() * total;
-  for (const key of keys) {
-    roll -= EVENT_DEFS[key].weight;
-    if (roll <= 0) return key;
-  }
-  return keys[keys.length - 1];
-}
 
 function clearEventDom() {
   dom.eventBanner.hidden = true;
@@ -731,12 +747,7 @@ function updateEventTimerUI() {
 function spawnEvent(now = Date.now(), forcedType = null) {
   if (runtime.event || runtime.overlay) return false;
   let type = forcedType;
-  if (!type) {
-    const baseKeys = runtime.firstEventDone ? EVENT_KEYS : FIRST_EVENT_KEYS;
-    let pool = baseKeys.filter((key) => key !== runtime.lastEventType);
-    if (!pool.length) pool = baseKeys;
-    type = pickWeighted(pool);
-  }
+  if (!type) type = pickEventType(runtime.firstEventDone, runtime.lastEventType);
   const def = EVENT_DEFS[type];
   if (!def) return false;
 
@@ -777,12 +788,14 @@ function spawnEvent(now = Date.now(), forcedType = null) {
 }
 
 function finishEvent(now = Date.now()) {
+  const shouldRefocus = dom.eventBanner.contains(document.activeElement) || dom.eventOverlay.contains(document.activeElement);
   runtime.event = null;
   runtime.overlay = null;
   runtime.goldenToken = null;
   clearEventDom();
   runtime.nextEventAt = now + 34000 + Math.random() * 18000;
   runtime.dirty = true;
+  if (shouldRefocus && !runtime.modal) dom.scene.focus({ preventScroll: true });
 }
 
 function updateEventSystem(now) {
@@ -806,10 +819,7 @@ function handleEventClaim() {
   const stats = getStats(state, now, runtime.frenzy);
 
   if (ev.type === 'sandwich') {
-    const reward = Math.max(stats.clickPowerNoFrenzy * 35, stats.cps * 45, 40);
-    addCrumbs(state, reward, 'event');
-    state.stats.sandwich += 1;
-    state.stats.eventsCompleted += 1;
+    const { reward } = claimRewardEvent(state, 'sandwich', now, stats);
     sound.win();
     runtime.shake = 5;
     runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 40, age: 0, maxAge: 0.8, rx: 70, ry: 52, color: '#ffe36e' };
@@ -841,8 +851,7 @@ function handleEventClaim() {
   }
 
   if (ev.type === 'oldLady') {
-    state.buffs.oldLadyUntil = now + OLD_LADY_BUFF_MS;
-    state.stats.eventsCompleted += 1;
+    claimRewardEvent(state, 'oldLady', now, stats);
     sound.ding();
     runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 42, age: 0, maxAge: 0.8, rx: 62, ry: 50, color: '#a5ffb0' };
     spawnSparkles(PIGEON_ANCHOR.x, PIGEON_ANCHOR.y - 48, 16, ['#a5ffb0', '#ffe36e', '#fff7c2']);
@@ -898,14 +907,9 @@ function collectGolden(now = Date.now()) {
   const ev = runtime.event;
   if (!ev || ev.type !== 'golden' || ev.status !== 'offered') return;
   const stats = getStats(state, now, runtime.frenzy);
-  const reward = Math.max(stats.clickPowerNoFrenzy * 50, stats.cps * 60, 25);
   const gx = runtime.goldenToken ? runtime.goldenToken.x : PIGEON_ANCHOR.x;
   const gy = runtime.goldenToken ? runtime.goldenToken.y : PIGEON_ANCHOR.y - 90;
-
-  addCrumbs(state, reward, 'event');
-  state.goldenCrumbs += 1;
-  state.stats.goldenFound += 1;
-  state.stats.eventsCompleted += 1;
+  const { reward } = claimRewardEvent(state, 'golden', now, stats);
 
   sound.golden();
   runtime.shake = 4;
@@ -1095,6 +1099,12 @@ function renderOverlay() {
   dom.sceneFrame.classList.add('overlay-open');
   hydrateIcons(dom.eventOverlay);
   updateOverlayLive();
+  // Keep keyboard players inside the mini-game: start on the first control, finish on Back.
+  if (!runtime.modal) {
+    const selector = o.done ? '[data-action="overlay-close"]' : o.kind === 'truck' ? '[data-action="truck-tap"]' : '.gull:not([disabled])';
+    const target = dom.eventOverlay.querySelector(selector);
+    if (target) target.focus({ preventScroll: true });
+  }
 }
 
 function updateOverlayLive() {
@@ -1134,7 +1144,7 @@ function truckTap() {
     return;
   }
   const stats = getStats(state, now, runtime.frenzy);
-  const reward = Math.max(1, stats.clickPowerNoFrenzy * 3 + stats.cps * 0.2);
+  const reward = getTruckTapReward(stats);
   addCrumbs(state, reward, 'event');
   o.taps += 1;
   o.earned += reward;
@@ -1194,7 +1204,7 @@ function shooGull(btn) {
   state.stats.seagullsShooed += 1;
 
   const stats = getStats(state, now, runtime.frenzy);
-  const reward = Math.max(1, stats.clickPowerNoFrenzy * 2 + stats.cps * 0.06);
+  const reward = getGullShooReward(stats);
   addCrumbs(state, reward, 'event');
   o.earned += reward;
 
@@ -1217,7 +1227,7 @@ function endGull(now = Date.now()) {
   o.doneAt = performance.now();
   const stats = getStats(state, now, runtime.frenzy);
   if (o.shooed >= 5) {
-    const bonus = Math.max(stats.clickPowerNoFrenzy * 35 + stats.cps * 35, 50);
+    const bonus = getGullWinBonus(stats);
     addCrumbs(state, bonus, 'event');
     o.earned += bonus;
     o.result = { win: true, bonus, count: 5 };
@@ -1227,7 +1237,7 @@ function endGull(now = Date.now()) {
     spawnConfetti(PIGEON_ANCHOR.x, 150, 46);
     runtime.ring = { x: PIGEON_ANCHOR.x, y: PIGEON_ANCHOR.y - 42, age: 0, maxAge: 0.8, rx: 64, ry: 52, color: '#8ff6ff' };
   } else {
-    const steal = Math.floor(Math.min(state.crumbs, Math.max(stats.clickPowerNoFrenzy * 12, stats.cps * 8, 5)));
+    const steal = getGullSteal(stats, state.crumbs);
     state.crumbs = Math.max(0, state.crumbs - steal);
     o.result = { win: false, stolen: steal, count: o.shooed };
     sound.lose();
@@ -1475,8 +1485,6 @@ function updateAchBadge() {
   dom.featherCount.textContent = formatWhole(state.feathers);
 }
 
-function updateStageChipUnused() {}
-
 // ---------------------------------------------------------------------------
 // Stat, buff and save UI
 // ---------------------------------------------------------------------------
@@ -1496,6 +1504,8 @@ function updateFrenzyUI() {
   runtime.lastFrenzyShown = runtime.frenzy;
   frenzyPips.forEach((pip, index) => pip.classList.toggle('is-on', index < runtime.frenzy));
   setText(dom.frenzyValue, `x${(1 + FRENZY_STEP * runtime.frenzy).toFixed(2)}`);
+  dom.frenzyMeter.setAttribute('aria-valuenow', String(runtime.frenzy));
+  dom.frenzyMeter.setAttribute('aria-valuetext', `Frenzy x${(1 + FRENZY_STEP * runtime.frenzy).toFixed(2)}`);
   dom.frenzyMeter.classList.toggle('is-idle', runtime.frenzy === 0);
   dom.frenzyMeter.classList.toggle('is-hot', runtime.frenzy >= 8);
 }
@@ -1593,7 +1603,7 @@ function updateEffectsUI() {
 
 function updateSaveStatus() {
   if (runtime.saveFailed) {
-    setText(dom.saveStatus, 'Save unavailable: browser storage is blocked');
+    setText(dom.saveStatus, 'Save failed: storage blocked or full');
     if (dom.saveDot.className !== 'save-dot is-error') dom.saveDot.className = 'save-dot is-error';
     return;
   }
@@ -1626,21 +1636,12 @@ function updateAllUI() {
   updateSaveStatus();
 }
 
-function updateUI() {
-  updateStatsUI();
-  updateUpgradeCards();
-  updateEvolutionUI();
-  updateFrenzyUI();
-  updateEffectsUI();
-  updateEventTimerUI();
-  updateOverlayLive();
-  updateSaveStatus();
-}
-
 function saveGame() {
   const ok = saveState(state, storage, Date.now());
   runtime.saveFailed = !ok;
-  if (ok) runtime.lastSavedAt = Date.now();
+  if (ok) {
+    runtime.lastSavedAt = Date.now();
+  }
   updateSaveStatus();
   return ok;
 }
@@ -1703,6 +1704,30 @@ function closeModal() {
   runtime.previousFocus = null;
   if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
     previous.focus({ preventScroll: true });
+  }
+}
+
+// Keep Tab and Shift+Tab inside the open dialog.
+function trapModalFocus(event) {
+  if (event.key !== 'Tab') return;
+  const focusable = [...dom.modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(
+    (el) => el.getClientRects().length > 0
+  );
+  if (!focusable.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey) {
+    if (active === first || active === dom.modal || !dom.modal.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last || !dom.modal.contains(active)) {
+    event.preventDefault();
+    first.focus();
   }
 }
 
@@ -2068,7 +2093,6 @@ function doMigrate() {
   }
 
   afterReward(now);
-  void getFeathersForRunTotal;
 }
 
 function resetAllProgress() {
@@ -2078,9 +2102,11 @@ function resetAllProgress() {
   state = createInitialState(now);
   state.soundOn = keepSound;
 
+  window.clearTimeout(runtime.bannerTimer);
   runtime.stageIndex = 0;
   runtime.frenzy = 0;
   runtime.wasFrenzyMax = false;
+  runtime.nextFrenzyDecayAt = 0;
   runtime.particles = [];
   runtime.floaters = [];
   runtime.ring = null;
@@ -2093,6 +2119,8 @@ function resetAllProgress() {
   runtime.firstEventDone = false;
   runtime.lastEventType = null;
   runtime.lastSavedAt = 0;
+  runtime.lastAchCheck = 0;
+  runtime.evoStageKey = '';
   runtime.modalConfirmUntil = 0;
   runtime.resetConfirmUntil = 0;
   runtime.peckStartedAt = -9999;
@@ -2287,6 +2315,7 @@ function bindEvents() {
   });
 
   dom.modal.addEventListener('click', handleModalAction);
+  dom.modal.addEventListener('keydown', trapModalFocus);
   dom.modalBackdrop.addEventListener('pointerdown', (event) => {
     if (event.target === dom.modalBackdrop) closeModal();
   });
@@ -2298,9 +2327,6 @@ function bindEvents() {
   document.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
   document.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('pagehide', () => saveGame());
-  window.addEventListener('blur', () => {
-    // Keep saving regularly; nothing else to do when focus leaves the tab.
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -2308,58 +2334,63 @@ function bindEvents() {
 // ---------------------------------------------------------------------------
 
 function gameLoop(perfNow) {
-  if (!runtime.lastLoopPerf) runtime.lastLoopPerf = perfNow;
-  const dtMs = Math.min(120, perfNow - runtime.lastLoopPerf);
-  runtime.lastLoopPerf = perfNow;
-  const dt = dtMs / 1000;
-  const now = Date.now();
+  try {
+    if (!runtime.lastLoopPerf) runtime.lastLoopPerf = perfNow;
+    const dtMs = Math.min(120, perfNow - runtime.lastLoopPerf);
+    runtime.lastLoopPerf = perfNow;
+    const dt = dtMs / 1000;
+    const now = Date.now();
 
-  if (!document.hidden) {
-    const peckT = (perfNow - runtime.peckStartedAt) / 200;
-    runtime.peckP = peckCurve(peckT);
+    if (!document.hidden) {
+      const peckT = (perfNow - runtime.peckStartedAt) / 200;
+      runtime.peckP = peckCurve(peckT);
 
-    if (perfNow >= runtime.nextBlinkAt) {
-      if (!runtime.blink) {
-        runtime.blink = true;
-      } else if (perfNow >= runtime.nextBlinkAt + 130) {
+      if (!runtime.reducedMotion && perfNow >= runtime.nextBlinkAt) {
+        if (!runtime.blink) {
+          runtime.blink = true;
+        } else if (perfNow >= runtime.nextBlinkAt + 130) {
+          runtime.blink = false;
+          runtime.nextBlinkAt = perfNow + 2400 + Math.random() * 2800;
+        }
+      } else if (runtime.reducedMotion) {
         runtime.blink = false;
-        runtime.nextBlinkAt = perfNow + 2400 + Math.random() * 2800;
+      }
+
+      const stats = getStats(state, now, runtime.frenzy);
+      if (stats.cps > 0) addCrumbs(state, stats.cps * dt, 'idle');
+      state.stats.totalTime += dt;
+
+      runtime.shake = runtime.reducedMotion ? 0 : Math.max(0, runtime.shake - dt * 15);
+      updateFrenzy(perfNow);
+      updateParticles(dt);
+      updateGoldenToken(now);
+      updateEventSystem(now);
+      updateEvolution(now);
+
+      if (perfNow - runtime.lastAchCheck > 600) {
+        runtime.lastAchCheck = perfNow;
+        processAchievements(now);
+      }
+
+      if (perfNow - runtime.lastSavePerf > 4000) {
+        runtime.lastSavePerf = perfNow;
+        saveGame();
+      }
+
+      // Menus and mini-games cover the park, so skip canvas drawing while they are open.
+      if (!runtime.modal && !runtime.overlay) {
+        renderScene(sceneCtx, state, stats, runtime, runtime.reducedMotion ? 0 : perfNow / 1000);
+      }
+
+      if (!runtime.modal && perfNow - runtime.lastUiPerf > 90) {
+        runtime.lastUiPerf = perfNow;
+        updateAllUI();
       }
     }
-
-    const stats = getStats(state, now, runtime.frenzy);
-    if (stats.cps > 0) addCrumbs(state, stats.cps * dt, 'idle');
-    state.stats.totalTime += dt;
-
-    runtime.shake = Math.max(0, runtime.shake - dt * 15);
-    updateFrenzy(perfNow);
-    updateParticles(dt);
-    updateGoldenToken(now);
-    updateEventSystem(now);
-    updateEvolution(now);
-
-    if (perfNow - runtime.lastAchCheck > 600) {
-      runtime.lastAchCheck = perfNow;
-      processAchievements(now);
-    }
-
-    if (perfNow - runtime.lastSavePerf > 4000) {
-      runtime.lastSavePerf = perfNow;
-      saveGame();
-    }
-
-    // Menus and mini-games cover the park, so skip canvas drawing while they are open.
-    if (!runtime.modal && !runtime.overlay) {
-      renderScene(sceneCtx, state, stats, runtime, perfNow / 1000);
-    }
-
-    if (!runtime.modal && perfNow - runtime.lastUiPerf > 90) {
-      runtime.lastUiPerf = perfNow;
-      updateUI();
-    }
+  } finally {
+    // Always schedule the next frame, even if one update throws, so the game never freezes.
+    window.requestAnimationFrame(gameLoop);
   }
-
-  window.requestAnimationFrame(gameLoop);
 }
 
 function init() {
@@ -2385,6 +2416,26 @@ function init() {
   processAchievements(now);
   updateAllUI();
 
+  if (bootSaveProblem === 'corrupt') {
+    showToast({
+      kind: 'info',
+      title: 'Save data was damaged',
+      desc: 'The old save could not be read. A fresh park has started and will be saved from now on.',
+      duration: 6500,
+    });
+    saveGame();
+  } else if (bootSaveProblem) {
+    runtime.saveFailed = true;
+    runtime.saveWarned = true;
+    updateSaveStatus();
+    showToast({
+      kind: 'info',
+      title: 'Saving unavailable',
+      desc: 'Browser storage is blocked or full. You can play, but progress may be lost when the tab closes.',
+      duration: 6500,
+    });
+  }
+
   // Quick reloads still collect their crumbs silently; the welcome-back
   // report is only shown when the pigeon was actually away for a while.
   if (offlineReport && offlineReport.earnings > 0 && offlineReport.rawSeconds >= 60) {
@@ -2395,10 +2446,6 @@ function init() {
   runtime.lastUiPerf = 0;
   runtime.lastSavePerf = performance.now();
   window.requestAnimationFrame(gameLoop);
-
-  window.setInterval(() => {
-    if (!document.hidden && !runtime.modal) updateUI();
-  }, 120);
 }
 
 init();

@@ -3,6 +3,10 @@ import { formatNumber } from './format.js';
 export const SAVE_KEY = 'pigeon-clicker-save-v1';
 export const SAVE_VERSION = 1;
 export const MAX_BUY = 1000;
+// Costs grow exponentially; these caps keep every value finite even with hostile saves.
+export const MAX_UPGRADE_LEVEL = 3000;
+export const MAX_GAME_VALUE = 1e150;
+export const MAX_SAVE_LENGTH = 64 * 1024;
 
 export const OFFLINE_CAP_SECONDS = 8 * 60 * 60;
 export const OFFLINE_EFFICIENCY = 0.5;
@@ -16,6 +20,10 @@ export const FRENZY_MAX = 10;
 export const FRENZY_STEP = 0.05;
 export const FRENZY_KEEP_MS = 1500;
 export const FRENZY_DECAY_MS = 190;
+
+export const OLD_LADY_BUFF_MS = 30_000;
+export const SHOPKEEPER_DEBUFF_MS = 18_000;
+const MAX_SAVED_BUFF_MS = 60_000;
 
 export const EVOLUTIONS = [
   {
@@ -394,7 +402,7 @@ function finiteNumber(value, fallback = 0) {
 }
 
 function nonNegative(value, fallback = 0) {
-  return Math.max(0, finiteNumber(value, fallback));
+  return Math.min(MAX_GAME_VALUE, Math.max(0, finiteNumber(value, fallback)));
 }
 
 export function createInitialState(now = Date.now()) {
@@ -500,11 +508,11 @@ export function getStats(state, now = Date.now(), frenzy = 0) {
 }
 
 export function addCrumbs(state, amount, source = 'idle') {
-  const value = finiteNumber(amount, 0);
+  const value = Math.min(MAX_GAME_VALUE, finiteNumber(amount, 0));
   if (value <= 0) return 0;
-  state.crumbs += value;
-  state.runTotal += value;
-  state.lifetimeTotal += value;
+  state.crumbs = Math.min(MAX_GAME_VALUE, state.crumbs + value);
+  state.runTotal = Math.min(MAX_GAME_VALUE, state.runTotal + value);
+  state.lifetimeTotal = Math.min(MAX_GAME_VALUE, state.lifetimeTotal + value);
   if (source === 'click') state.stats.crumbsFromClicks += value;
   else state.stats.crumbsFromIdle += value;
   return value;
@@ -520,9 +528,13 @@ export function getUpgradeCost(def, level, qty = 1) {
   const safeQty = Math.max(0, Math.floor(qty || 0));
   if (safeQty <= 0) return 0;
   const first = def.baseCost * Math.pow(def.costMult, safeLevel);
-  if (safeQty === 1) return Math.ceil(first - 1e-9);
+  if (safeQty === 1) {
+    const single = Math.ceil(first - 1e-9);
+    return Number.isFinite(single) ? single : Number.MAX_VALUE;
+  }
   const total = first * (Math.pow(def.costMult, safeQty) - 1) / (def.costMult - 1);
-  return Math.ceil(total - 1e-7);
+  const rounded = Math.ceil(total - 1e-7);
+  return Number.isFinite(rounded) ? rounded : Number.MAX_VALUE;
 }
 
 export function getMaxAffordable(def, level, crumbs, cap = MAX_BUY) {
@@ -539,13 +551,15 @@ export function getMaxAffordable(def, level, crumbs, cap = MAX_BUY) {
 
 export function getPurchaseInfo(state, def, buyMode) {
   const level = state.upgrades[def.id] || 0;
+  const remaining = Math.max(0, MAX_UPGRADE_LEVEL - level);
   if (buyMode === 'max') {
-    const affordable = getMaxAffordable(def, level, state.crumbs);
+    const affordable = Math.min(remaining, getMaxAffordable(def, level, state.crumbs));
     const qty = Math.max(1, affordable);
+    const cost = getUpgradeCost(def, level, qty);
     return {
       qty,
-      cost: getUpgradeCost(def, level, qty),
-      canAfford: affordable > 0,
+      cost,
+      canAfford: affordable > 0 && state.crumbs + 1e-9 >= cost,
       level,
     };
   }
@@ -554,18 +568,19 @@ export function getPurchaseInfo(state, def, buyMode) {
   return {
     qty,
     cost,
-    canAfford: state.crumbs + 1e-9 >= cost,
+    canAfford: qty <= remaining && state.crumbs + 1e-9 >= cost,
     level,
   };
 }
 
 export function buyUpgrade(state, id, qty) {
   const def = UPGRADE_MAP[id];
-  const safeQty = Math.floor(qty || 0);
+  const safeQty = Math.floor(finiteNumber(qty, 0));
   if (!def || safeQty < 1 || safeQty > MAX_BUY) return { ok: false, reason: 'bad-request' };
   const level = state.upgrades[id] || 0;
+  if (level + safeQty > MAX_UPGRADE_LEVEL) return { ok: false, reason: 'max-level' };
   const cost = getUpgradeCost(def, level, safeQty);
-  if (state.crumbs + 1e-9 < cost) return { ok: false, reason: 'poor', cost, qty: safeQty };
+  if (!Number.isFinite(cost) || state.crumbs + 1e-9 < cost) return { ok: false, reason: 'poor', cost, qty: safeQty };
   state.crumbs = Math.max(0, state.crumbs - cost);
   state.upgrades[id] = level + safeQty;
   state.stats.upgradesBought += safeQty;
@@ -573,11 +588,18 @@ export function buyUpgrade(state, id, qty) {
 }
 
 export function computeOffline(state, now, savedAt) {
-  const rawSeconds = Math.max(0, (now - savedAt) / 1000);
+  // A clock moved backwards (or a missing timestamp) gives zero, never negative debt.
+  const elapsedMs = Number.isFinite(now) && Number.isFinite(savedAt) ? now - savedAt : 0;
+  const rawSeconds = Math.max(0, elapsedMs / 1000);
   const seconds = Math.min(rawSeconds, OFFLINE_CAP_SECONDS);
   // Infinity makes temporary buffs (which use wall-clock end times) inactive.
   const stats = getStats(state, Infinity, 0);
-  const earnings = Math.floor(stats.cps * seconds * OFFLINE_EFFICIENCY);
+  const rawEarnings = stats.cps * seconds * OFFLINE_EFFICIENCY;
+  const earnings = Number.isNaN(rawEarnings)
+    ? 0
+    : rawEarnings === Infinity
+      ? MAX_GAME_VALUE
+      : Math.floor(Math.min(MAX_GAME_VALUE, rawEarnings));
   return {
     rawSeconds,
     seconds,
@@ -587,14 +609,17 @@ export function computeOffline(state, now, savedAt) {
   };
 }
 
+function feathersForRun(runTotal) {
+  if (!Number.isFinite(runTotal) || runTotal < MIGRATION_MIN_RUN) return 0;
+  return Math.min(MAX_GAME_VALUE, Math.floor(FEATHERS_PER_MULT * Math.sqrt(runTotal / 1_000_000) + 1e-9));
+}
+
 export function getMigrationGain(state) {
-  if (state.runTotal < MIGRATION_MIN_RUN) return 0;
-  return Math.floor(FEATHERS_PER_MULT * Math.sqrt(state.runTotal / 1_000_000) + 1e-9);
+  return feathersForRun(state.runTotal);
 }
 
 export function getFeathersForRunTotal(runTotal) {
-  if (runTotal < MIGRATION_MIN_RUN) return 0;
-  return Math.floor(FEATHERS_PER_MULT * Math.sqrt(runTotal / 1_000_000) + 1e-9);
+  return feathersForRun(runTotal);
 }
 
 export function migrate(state, now = Date.now()) {
@@ -619,6 +644,80 @@ export function migrate(state, now = Date.now()) {
 
 export function isCosmeticUnlocked(state, cosmetic) {
   return state.feathers >= cosmetic.threshold;
+}
+
+// ---------------------------------------------------------------------------
+// Park events and mini-game rewards (pure math, shared with the DOM layer)
+// ---------------------------------------------------------------------------
+
+function pickWeighted(keys, rng = Math.random) {
+  const total = keys.reduce((sum, key) => sum + EVENT_DEFS[key].weight, 0);
+  let roll = rng() * total;
+  for (const key of keys) {
+    roll -= EVENT_DEFS[key].weight;
+    if (roll <= 0) return key;
+  }
+  return keys[keys.length - 1];
+}
+
+export function pickEventType(firstEventDone, lastEventType = null, rng = Math.random) {
+  const baseKeys = firstEventDone ? EVENT_KEYS : FIRST_EVENT_KEYS;
+  let pool = baseKeys.filter((key) => key !== lastEventType);
+  if (!pool.length) pool = baseKeys;
+  return pickWeighted(pool, rng);
+}
+
+export function getSandwichReward(stats) {
+  return Math.max(stats.clickPowerNoFrenzy * 35, stats.cps * 45, 40);
+}
+
+export function getGoldenReward(stats) {
+  return Math.max(stats.clickPowerNoFrenzy * 50, stats.cps * 60, 25);
+}
+
+export function getTruckTapReward(stats) {
+  return Math.max(1, stats.clickPowerNoFrenzy * 3 + stats.cps * 0.2);
+}
+
+export function getGullShooReward(stats) {
+  return Math.max(1, stats.clickPowerNoFrenzy * 2 + stats.cps * 0.06);
+}
+
+export function getGullWinBonus(stats) {
+  return Math.max(stats.clickPowerNoFrenzy * 35 + stats.cps * 35, 50);
+}
+
+export function getGullSteal(stats, crumbs) {
+  const pool = Math.max(0, finiteNumber(crumbs, 0));
+  return Math.floor(Math.min(pool, Math.max(stats.clickPowerNoFrenzy * 12, stats.cps * 8, 5)));
+}
+
+/**
+ * Apply the instant part of a claimable event (sandwich, old lady, golden crumb).
+ * The caller shows the matching toast, sound and particles.
+ */
+export function claimRewardEvent(state, type, now = Date.now(), stats = getStats(state, now, 0)) {
+  if (type === 'sandwich') {
+    const reward = getSandwichReward(stats);
+    addCrumbs(state, reward, 'event');
+    state.stats.sandwich += 1;
+    state.stats.eventsCompleted += 1;
+    return { ok: true, type, reward };
+  }
+  if (type === 'oldLady') {
+    state.buffs.oldLadyUntil = Math.max(state.buffs.oldLadyUntil || 0, now + OLD_LADY_BUFF_MS);
+    state.stats.eventsCompleted += 1;
+    return { ok: true, type, buffMs: OLD_LADY_BUFF_MS };
+  }
+  if (type === 'golden') {
+    const reward = getGoldenReward(stats);
+    addCrumbs(state, reward, 'event');
+    state.goldenCrumbs += 1;
+    state.stats.goldenFound += 1;
+    state.stats.eventsCompleted += 1;
+    return { ok: true, type, reward };
+  }
+  return { ok: false, type };
 }
 
 export function equipCosmetic(state, id) {
@@ -649,70 +748,118 @@ export function checkAchievements(state, now = Date.now()) {
   return unlocked;
 }
 
-export function normalizeState(raw, now = Date.now()) {
-  if (!raw || typeof raw !== 'object') return null;
-  const state = createInitialState(now);
+const ACHIEVEMENT_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
+const COSMETIC_IDS = new Set(COSMETICS.map((c) => c.id));
 
-  state.createdAt = nonNegative(raw.createdAt, now);
-  state.crumbs = nonNegative(raw.crumbs, 0);
-  state.runTotal = nonNegative(raw.runTotal, 0);
-  state.lifetimeTotal = Math.max(nonNegative(raw.lifetimeTotal, 0), state.runTotal);
-  state.feathers = Math.floor(nonNegative(raw.feathers, 0));
-  state.goldenCrumbs = Math.floor(nonNegative(raw.goldenCrumbs, 0));
-  state.migrations = Math.floor(nonNegative(raw.migrations, 0));
-  state.peckCount = Math.floor(nonNegative(raw.peckCount, 0));
-  state.maxStage = Math.max(0, Math.min(EVOLUTIONS.length - 1, Math.floor(nonNegative(raw.maxStage, 0))));
+function isPlainObject(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Upgrade an older or unversioned save to the current shape before validation.
+ * Version 0 (no version field) used the same field names, so migration fills
+ * missing sections; normalizeState then clamps and validates every field.
+ * Unknown future versions are still normalized field by field, never trusted.
+ */
+export function migrateSave(raw) {
+  if (!isPlainObject(raw)) return null;
+  const version = Number.isFinite(Number(raw.version)) ? Math.floor(Number(raw.version)) : 0;
+  const migrated = { ...raw };
+  if (version < 1) {
+    migrated.buffs = isPlainObject(raw.buffs) ? { ...raw.buffs } : {};
+    migrated.stats = isPlainObject(raw.stats) ? { ...raw.stats } : {};
+  }
+  migrated.version = SAVE_VERSION;
+  return migrated;
+}
+
+export function normalizeState(raw, now = Date.now()) {
+  const source = migrateSave(raw);
+  if (!source) return null;
+  const safeNow = Number.isFinite(now) ? now : Date.now();
+  const state = createInitialState(safeNow);
+
+  state.createdAt = Math.min(safeNow, nonNegative(source.createdAt, safeNow));
+  state.crumbs = nonNegative(source.crumbs, 0);
+  state.runTotal = nonNegative(source.runTotal, 0);
+  state.lifetimeTotal = Math.max(nonNegative(source.lifetimeTotal, 0), state.runTotal);
+  state.feathers = Math.floor(nonNegative(source.feathers, 0));
+  state.goldenCrumbs = Math.floor(nonNegative(source.goldenCrumbs, 0));
+  state.migrations = Math.floor(nonNegative(source.migrations, 0));
+  state.peckCount = Math.floor(nonNegative(source.peckCount, 0));
+  state.maxStage = Math.max(0, Math.min(EVOLUTIONS.length - 1, Math.floor(nonNegative(source.maxStage, 0))));
   state.maxStage = Math.max(state.maxStage, getStageIndex(state));
 
-  if (raw.upgrades && typeof raw.upgrades === 'object') {
+  if (isPlainObject(source.upgrades)) {
     for (const upgrade of UPGRADES) {
-      state.upgrades[upgrade.id] = Math.floor(nonNegative(raw.upgrades[upgrade.id], 0));
+      const level = Math.floor(nonNegative(source.upgrades[upgrade.id], 0));
+      state.upgrades[upgrade.id] = Math.min(MAX_UPGRADE_LEVEL, level);
     }
   }
 
-  if (Array.isArray(raw.achievements)) {
-    const validIds = new Set(ACHIEVEMENTS.map((a) => a.id));
-    state.achievements = [...new Set(raw.achievements.filter((id) => validIds.has(id)))];
+  if (Array.isArray(source.achievements)) {
+    state.achievements = [...new Set(source.achievements.filter((id) => ACHIEVEMENT_IDS.has(id)))];
   }
 
-  if (raw.unlockedAt && typeof raw.unlockedAt === 'object') {
+  if (isPlainObject(source.unlockedAt)) {
     for (const id of state.achievements) {
-      if (Number.isFinite(Number(raw.unlockedAt[id]))) state.unlockedAt[id] = Number(raw.unlockedAt[id]);
+      state.unlockedAt[id] = Math.min(safeNow, nonNegative(source.unlockedAt[id], safeNow));
     }
   }
 
-  state.soundOn = raw.soundOn !== false;
-  if (raw.buyMode === 10 || raw.buyMode === 'max' || raw.buyMode === 1) state.buyMode = raw.buyMode;
+  state.soundOn = source.soundOn !== false;
+  if (source.buyMode === 10 || source.buyMode === 'max' || source.buyMode === 1) state.buyMode = source.buyMode;
 
-  if (raw.stats && typeof raw.stats === 'object') {
+  if (isPlainObject(source.stats)) {
     for (const key of Object.keys(state.stats)) {
-      state.stats[key] = nonNegative(raw.stats[key], 0);
+      state.stats[key] = nonNegative(source.stats[key], 0);
     }
   }
 
-  if (raw.buffs && typeof raw.buffs === 'object') {
-    state.buffs.oldLadyUntil = nonNegative(raw.buffs.oldLadyUntil, 0);
-    state.buffs.shopkeeperUntil = nonNegative(raw.buffs.shopkeeperUntil, 0);
+  if (isPlainObject(source.buffs)) {
+    // Temporary buffs last at most a minute, so a hostile timestamp cannot make them permanent.
+    state.buffs.oldLadyUntil = Math.min(nonNegative(source.buffs.oldLadyUntil, 0), safeNow + MAX_SAVED_BUFF_MS);
+    state.buffs.shopkeeperUntil = Math.min(nonNegative(source.buffs.shopkeeperUntil, 0), safeNow + MAX_SAVED_BUFF_MS);
   }
 
-  const cosmetic = COSMETICS.find((c) => c.id === raw.activeCosmetic);
-  state.activeCosmetic = cosmetic && state.feathers >= cosmetic.threshold ? cosmetic.id : null;
+  state.activeCosmetic = COSMETIC_IDS.has(source.activeCosmetic) && state.feathers >= COSMETICS.find((c) => c.id === source.activeCosmetic).threshold
+    ? source.activeCosmetic
+    : null;
 
-  state.lastSeen = nonNegative(raw.lastSeen, now);
+  // A save inside the future (clock moved back) or with no timestamp gives no offline credit.
+  const lastSeen = nonNegative(source.lastSeen, safeNow);
+  state.lastSeen = lastSeen > 0 && lastSeen <= safeNow ? lastSeen : safeNow;
   state.version = SAVE_VERSION;
   return state;
 }
 
-export function loadState(storage, now = Date.now()) {
+/**
+ * Read a save and report why it failed, so the UI can tell the player when
+ * storage is blocked or the save is damaged.
+ */
+export function readSave(storage, now = Date.now()) {
+  if (!storage) return { state: null, status: 'unavailable' };
+  let text;
   try {
-    if (!storage) return null;
-    const text = storage.getItem(SAVE_KEY);
-    if (!text) return null;
-    const raw = JSON.parse(text);
-    return normalizeState(raw, now);
+    text = storage.getItem(SAVE_KEY);
   } catch {
-    return null;
+    return { state: null, status: 'blocked' };
   }
+  if (text === null || text === undefined) return { state: null, status: 'empty' };
+  if (typeof text !== 'string' || text.length > MAX_SAVE_LENGTH) return { state: null, status: 'corrupt' };
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { state: null, status: 'corrupt' };
+  }
+  const state = normalizeState(raw, now);
+  if (!state) return { state: null, status: 'corrupt' };
+  return { state, status: 'ok' };
+}
+
+export function loadState(storage, now = Date.now()) {
+  return readSave(storage, now).state;
 }
 
 export function saveState(state, storage, now = Date.now()) {

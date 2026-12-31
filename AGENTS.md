@@ -6,8 +6,11 @@ Standing rules for every future turn in this project. Follow them for all change
 
 - Game name: PIGEON CLICKER
 - Live site: https://pigeon-clicker-nhnd70.freebuff.site
-- Repo: https://github.com/CampbellOhlsen/pigeon-clicker
+- Repo: https://github.com/CampbellOhlsen/pigeon-clicker (branch `main`)
 - Build: `npm run build` (Vite, output in `dist/`)
+- Tests: `npm test` (`node --test tests/*.test.js`, no dependencies)
+- Tuning: `npm run simulate` (uses the same functions as the game)
+- Deploy: Sites site ID `7c1e2a64-9b3d-4f0e-8a51-2d6c9e4b7f10` (also in `SITE_ID.txt`), manifest `freebuff-site.json`. Deploy preview first, then production, with a new request ID for each deploy.
 - Discord: the project secret `DISCORD_TOKEN` holds a Discord webhook URL for posting updates. Use it only to post. Never print the token, the webhook URL or any part of them in replies, files or logs.
 
 ## Standing rules
@@ -44,3 +47,31 @@ Code: https://github.com/CampbellOhlsen/pigeon-clicker
 
 - For a change that is not live yet, use the heading `PIGEON CLICKER update` without `— live`.
 - For a live-site update, deploy first, check the live site, then post with the live link and the heading `PIGEON CLICKER update — live`.
+
+## Change workflow
+
+1. Pull the latest `main` and confirm the workspace matches it before editing.
+2. Keep every feature, the current look, wording, IDs and controls working. No redesign, no new features, and no art or sound changes unless a real bug requires them. Keep existing licensed assets and credits.
+3. Never put the owner's name in game text, placeholders or tests.
+4. Edit the source, then run the smallest useful checks: `npm test` and `npm run build` (both must pass; no console errors). Run `npm run simulate` if tuning or economy code changes.
+5. Check gameplay in the Freebuff cloud browser on the live site (desktop 1440x900, phone 390x844, landscape 844x390, small phone 320x568). Check for zero console errors, zero failed requests, no horizontal overflow, 44 px touch targets, and that keyboard focus stays inside modals.
+6. Commit the changed files to `main`, then build and deploy `dist/` to the live site. Confirm the production site serves the new build before posting.
+7. Post to Discord and include the required screenshot, links and what changed.
+8. Keep `README.md`, `AGENTS.md` and `CHANGELOG.md` current with what the game does.
+
+## Code map and rules of thumb
+
+- `src/game.js` holds all pure game rules: tuning tables, `getStats`, upgrade costs and purchases, `computeOffline`, Migration, event rewards, save validation (`normalizeState`, `readSave`), and achievements. Put economy logic here so tests can cover it without a browser.
+- `src/main.js` owns DOM, input, modals, mini-game UI, the frame loop, autosave and user-facing error messages. Keep player-facing errors clear and non-blocking.
+- `src/art.js`, `src/icons.js`, `src/pixel.js` hold pixel art; `src/audio.js` synthesizes sound; `src/format.js` formats numbers; `src/style.css` holds layout, touch and reduced-motion rules.
+- `tests/` covers economy math, saves and offline logic, events and both mini-games, achievements, Migration, reset, simulation and formatting. Add tests for any rule change.
+- `scripts/simulate.mjs` must keep importing the real game functions so tuning numbers cannot drift from the game.
+- Save key is `pigeon-clicker-save-v1` (version 1, about 600–900 bytes). Bump the version and add a migration path instead of breaking old saves.
+- `window.__PIGEON__` is the debug API for automated checks; keep it working and do not link it from the UI.
+
+## Environment notes
+
+- The Freebuff cloud browser is available through `preview_playwright` (open it first with `preview` action `open`, mode `browser`). Use it for live checks, not workspace headless Chromium.
+- If `preview_playwright` reports that the browser is closed, call the preview tool with `action: "open", mode: "browser"` and no URL, then retry.
+- Never print `DISCORD_TOKEN` or any webhook URL in logs or replies. Validate the URL inside the posting script without echoing it.
+- `.env.local`, `SITE_ID.txt` and `node_modules/` are local-only and must not be committed.

@@ -88,6 +88,7 @@
               height="270"
               tabindex="0"
               role="button"
+              aria-keyshortcuts="Space Enter"
               aria-label="Peck the pigeon to collect crumbs. Press Space or Enter to peck."
             ></canvas>
 
@@ -100,7 +101,7 @@
               <span class="hint-bounce">Tap the pigeon to peck!</span>
             </div>
 
-            <div class="frenzy" id="frenzy-meter" aria-label="Feeding frenzy meter">
+            <div class="frenzy" id="frenzy-meter" role="meter" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" aria-valuetext="Frenzy x1.00" aria-label="Feeding frenzy meter">
               <span class="frenzy-label">FRENZY</span>
               <span class="frenzy-pips" id="frenzy-pips" aria-hidden="true"></span>
               <span class="frenzy-value" id="frenzy-value">x1.00</span>
