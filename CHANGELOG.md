@@ -30,6 +30,14 @@ All notable changes to PIGEON CLICKER are listed here. The format follows [Keep 
 - The browser can claim any score or stash; this is accepted for a friendly board. No replay checks were added, and there is no server authority over game progress.
 - The bad-word list is not printed in the UI, replies or docs.
 
+### Checks
+
+- `npm test`: 102 tests pass. `npm run build`: passes, emits `dist/assets/index-DQW0byFT.js` and `dist/assets/index-YiXYuKLB.css`.
+- Live API on preview and production: `POST /api/presence` 200; `POST /api/scores` claims 200; a case-insensitive duplicate name 409 `That name is taken. Pick another.`; a rude name 400 `Pick a cleaner name.`; `OPTIONS` 204. Production serves the new build and `window.__PIGEON__` still exposes only the five read-only keys.
+- Browser checks on production at 1440x900, 390x844, 844x390 and 320x568: mandatory first-play name card with focus in the input, disabled button on short or refused names, refused bad word, refused duplicate (focus stays in the box), name and device token kept after reload, rename to another name and same-device own name, Escape and backdrop blocked on the mandatory card and allowed on the rename card, focus trap, header pill, Live Scores panel and YOUR SPOT row, Pigeon Enterprises own scroll, zero console errors, zero failed requests, no horizontal overflow and 44 px touch targets.
+- Offline fallback checked with `/api/*` blocked: last list kept with one quiet line and recovery when the API returns; first-play offline accepts the name locally.
+- Screenshots in `live-shots/` for desktop, phone, compact landscape and small phone; three Discord updates posted with screenshots; GitHub `main` synced to the same tree.
+
 ## [Unreleased] — Dusk Park Palette and Licensed Pixel Art (2026-12-31)
 
 ### Changed
