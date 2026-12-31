@@ -1,0 +1,33 @@
+name: Sync from preview
+
+on:
+  push:
+    paths:
+      - .github/workflows/sync-from-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download archive
+        run: curl -fsSL -o /tmp/pigeon-clicker.tar.gz https://pigeon-clicker-nhnd70-preview.freebuff.site/pigeon-clicker.tar.gz
+      - name: Verify archive
+        run: echo "db180dc99aa89b9e04ae0c096cc09d21ba1c982eeecd8b116c219c368552a78c  /tmp/pigeon-clicker.tar.gz" | sha256sum -c -
+      - name: Extract over the repository
+        run: tar -xzf /tmp/pigeon-clicker.tar.gz -C . --strip-components=1
+      - name: Remove sync workflow
+        run: rm -f .github/workflows/sync-from-preview.yml
+      - name: Commit and push
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "Record Live Scores verification checks in the changelog" || true
+          git push origin main
