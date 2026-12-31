@@ -1,4 +1,5 @@
 import { formatNumber } from './format.js';
+import { isValidToken, validateName } from '../worker/names.js';
 
 export const SAVE_KEY = 'pigeon-clicker-save-v1';
 export const SAVE_VERSION = 1;
@@ -465,6 +466,8 @@ export function createInitialState(now = Date.now()) {
     musicVolume: AUDIO_DEFAULTS.musicVolume,
     soundVolume: AUDIO_DEFAULTS.soundVolume,
     buyMode: 1,
+    playerName: '',
+    deviceToken: '',
     stats: {
       totalTime: 0,
       crumbsFromClicks: 0,
@@ -896,7 +899,20 @@ export function normalizeState(raw, now = Date.now()) {
   state.musicOn = typeof source.musicOn === 'boolean' ? source.musicOn : state.soundOn;
   state.musicVolume = clampAudioVolume(source.musicVolume, AUDIO_DEFAULTS.musicVolume);
   state.soundVolume = clampAudioVolume(source.soundVolume, AUDIO_DEFAULTS.soundVolume);
-  if (source.buyMode === 10 || source.buyMode === 'max' || source.buyMode === 1) state.buyMode = source.buyMode;
+  if (typeof source.buyMode === 'string' && source.buyMode === 'max') state.buyMode = 'max';
+  else if (source.buyMode === 10 || source.buyMode === 1) state.buyMode = source.buyMode;
+
+  // Live Scores identity: the display name must still pass every rule, and the
+  // device token must look like a token this game made.
+  if (typeof source.playerName === 'string') {
+    const checkedName = validateName(source.playerName);
+    state.playerName = checkedName.ok ? checkedName.name : '';
+  }
+  if (typeof source.deviceToken === 'string' && isValidToken(source.deviceToken)) {
+    state.deviceToken = source.deviceToken;
+  } else {
+    state.deviceToken = '';
+  }
 
   if (isPlainObject(source.stats)) {
     for (const key of Object.keys(state.stats)) {

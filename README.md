@@ -11,6 +11,7 @@ A pixel-art incremental clicker game. Help one scruffy street pigeon rise from z
 - 10 upgrades with x1, x10 and Max buy modes, plus Migration prestige and Feathers.
 - 6 park events, including bread truck and seagull mini-games, golden crumbs and a shopkeeper.
 - 13 achievements, offline earnings, automatic saving and licensed music and sound effects.
+- Live Scores: a player count pill in the header, a live top-5 board with your own spot, and a player name card with name rules, unique names and a bad-word filter.
 - Licensed pixel-art pigeons (rmazanek CC0 1.0; AntumDeluge CC-BY 4.0) in a late-dusk park palette matched to the page UI.
 - Built with plain JavaScript, Canvas and CSS. No game engine and no runtime dependencies.
 
@@ -87,6 +88,20 @@ All production goes through `getStats()` in `src/game.js`, so the numbers on scr
 
 The first event comes from the four friendly events (sandwich, old lady, golden crumb, bread truck). Later events can be any of the six, and the same event never appears twice in a row. Events appear every 34–52 seconds when none is active.
 
+## Live Scores and player names
+
+The game works fully without the live service. When the live service is off, unreachable or disabled at build time, the score board keeps the last list it saw, shows one quiet line ("Live scores are offline."), and hides the player count pill. The name card still works and saves the name on the device.
+
+- **Player count pill:** the header row shows a green dot and `N PLAYING NOW` left of Trophies, where `N` is the number of distinct device tokens seen by the live service in the last 60 seconds. Each open, visible tab pings about every 25 seconds. The pill is hidden while the live service is off or has not answered yet.
+- **Live Scores panel:** top of the right column above Pigeon Enterprises on desktop; between Pigeon Evolution and Pigeon Enterprises on phones. It shows a green LIVE tag, the top 5 rows (rank, square initial avatar, name, crumbs per second, best crumb stash) and a gold `YOUR SPOT` row pinned below with your rank, name, YOU chip, crumbs per second and current stash. Pigeon Enterprises keeps its own scroll. A visible tab posts its score about every 10 seconds; the board stores the best stash per name. Footer line: "Scores update live while you play." A small "Change name" control in the footer reopens the name card.
+- **First-play name pick:** on first play a themed card asks for a player name before the park counts or saves progress. The name card traps keyboard focus, has no close button, and cannot be dismissed with Escape or the backdrop. On phones and other touch screens its controls are at least 44 px tall.
+- **Name rules:** 3 to 16 characters; letters, numbers and spaces only; no space at the start or end. A bad-word filter runs in the browser and again on the Worker. It lowercases the name, strips spaces and punctuation, maps leetspeak (0→o, 1→i, 3→e, 4→a, 5→s, 7→t, @→a, $→s) and blocks common profanity, slurs and common variants. Refusals show `Pick a cleaner name.` A refused name never reaches the board or the save.
+- **Unique names:** names are unique across all players, case-insensitive, checked by the Worker when the name is claimed. A random device token, created once and saved, owns the name, so the same device keeps its name (including a different capitalisation) and a taken name is refused with `That name is taken. Pick another.` while the text box keeps focus. Renaming releases the old name. A name that goes untouched for 60 days can be claimed by another device.
+- **Save fields:** `playerName` and `deviceToken` are stored in the save and validated on load; old saves load with empty values and get the name card on first launch. "Reset all progress" keeps the device token and asks for a new name.
+- **Live service:** the same Sites Worker (`worker.js`) serves `POST /api/presence` (device token; returns distinct tokens seen in the last 60 s) and `POST /api/scores` (device token, name, crumbs, crumbs per second; checks the name rules again, stores the best stash per name, returns top 5, your rank and the online count) and `OPTIONS` for CORS. Data is stored in the Cloudflare D1 database bound as `DB` (`worker/d1-store.js`), with rate limits per IP and per device token and a small request body cap. No login, no cookies and no personal data beyond the display name. No secrets are stored in the repo.
+- **Build-time URL:** the client reads `VITE_LIVE_API_URL` at build time. Unset means `/api` on the same site; a full URL points at a standalone Worker; an empty value or `off` turns the live service off (pill hidden, one quiet line, name card works locally).
+- **Friendly-board note:** a browser can claim any score or crumb stash. This is accepted for a friendly board; there are no replay checks and no server authority over game progress.
+
 ### Achievements (13)
 
 First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baron (10,000,000), Public Enemy (reach Mafia Pigeon), Feathered Billionaire (1,000,000,000), Peck Enthusiast (250 pecks), Golden Tongue (5 Golden Crumbs), Upgrade Addict (50 upgrade levels), Empire Builder (own all 10 upgrade types), Migration Season (complete a Migration), Fashion Icon (unlock a cosmetic), Cosmic Authority (reach Intergalactic Bread Emperor).
@@ -141,11 +156,12 @@ Open http://localhost:3000.
 
 ```bash
 npm run build      # production build in dist/
-npm test           # 69 Node tests: economy, saves and save integrity, offline, events, achievements, reset, audio settings, art assets, simulation, formatting
+npm test           # 102 Node tests: economy, saves and save integrity, offline, events, achievements, reset, audio settings, art assets, simulation, formatting, name rules, Live Scores and the Worker handler
 npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 ```
 
 - Tests use the built-in `node:test` runner (Node 20+; developed on Node 24). No test dependencies.
+- Live Scores build-time setting: `VITE_LIVE_API_URL=/api npm run build` (the default when unset), a full Worker URL for a separately hosted Worker, or `off` to disable live scores.
 - The simulation imports the same `getStats`, `getUpgradeCost`, `buyUpgrade` and `addCrumbs` functions as the game. At 5 clicks/sec it reaches Intergalactic Bread Emperor in 24m 49s.
 - `window.__PIGEON__` is a debug API for automated checks; it is not linked from the UI. Production builds expose read-only frozen copies only (`readOnly`, `getState()`, `getStats()`, `goldenPos()`, `getAudioStatus()`), so a console user cannot give themselves crumbs or change live state. The mutating helpers (`peck`, `buy`, `addCrumbs`, `forceEvent`, `claimEvent`, `openModal`, `reset`, `finishEvent`, `migrateNow`, `save`) and live `state`/`runtime` getters exist only in the local dev server (`npm run dev`).
 - PIGEON CLICKER is a single-player game that runs fully in the browser, with no server authority. The save seal and the read-only production debug API stop casual console and save-editing cheats. A player who edits the game code or the device clock can still change their own copy.
@@ -154,8 +170,9 @@ npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 
 | Path | Purpose |
 | --- | --- |
-| `src/game.js` | Pure game rules: tuning tables, production math, upgrades, evolution, offline earnings, Migration, events and mini-game rewards, achievements, save validation and migration |
-| `src/main.js` | DOM rendering, input, modals, mini-game UI, frame loop, autosave and error messages |
+| `src/game.js` | Pure game rules: tuning tables, production math, upgrades, evolution, offline earnings, Migration, events and mini-game rewards, achievements, save validation (including player name and device token) and migration |
+| `src/main.js` | DOM rendering, input, modals, mini-game UI, frame loop, autosave, error messages, name card and Live Scores UI |
+| `src/live.js` | Live Scores client (presence ping, score post, offline fallback), name input evaluation and the name claim gate |
 | `src/art.js` | Late-dusk park background cache (code-drawn, UI palette), licensed pigeon sprites, scene rendering, particles and floaters |
 | `src/icons.js`, `src/pixel.js` | Pixel icon set and drawing helpers |
 | `src/audio.js` | Licensed audio engine: looping music, pooled effects, autoplay unlock, volume/mute syncing and load-failure fallback |
@@ -166,13 +183,15 @@ npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 | `index.html` | Static page shell, landmarks, ARIA attributes and modal container |
 | `scripts/simulate.mjs` | Tuning simulation exported for tests and runnable from the CLI |
 | `scripts/recolor-art.mjs` | Rebuilds the licensed pixel-art sprites (crop + palette swap) from `assets/art/source/` |
-| `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, audio, art assets, simulation and formatting |
-| `worker.js`, `freebuff-site.json` | Static asset Worker and Sites deploy manifest |
+| `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, audio, art assets, simulation, formatting, name rules, Live Scores client and Worker handler |
+| `worker.js`, `worker/live.js`, `worker/d1-store.js`, `worker/names.js` | Sites Worker: serves `dist/` and the `/api/presence` and `/api/scores` routes; the live handler with an in-memory store for tests, the D1 store and the shared name rules |
+| `worker/index.js`, `worker/wrangler.toml`, `worker/README.md` | Optional standalone Cloudflare Worker entry, config and deploy notes for the live service |
+| `freebuff-site.json` | Sites deploy manifest (Worker entry, modules and `dist/` assets) |
 | `CREDITS.md`, `AGENTS.md`, `CHANGELOG.md` | Audio/font credits and licences, working rules and change history |
 
 ## Deploying
 
-The live site is a static build served by the Sites Worker (`worker.js` returns `env.ASSETS.fetch(request)`). Run `npm run build`, deploy `dist/` with `freebuff-site.json` (preview first, then production), check the live site, and post the update to Discord. See `AGENTS.md` for the standing workflow.
+The live site is a static build served by the Sites Worker (`worker.js`), which also handles `/api/presence` and `/api/scores` with the D1 database bound as `DB` (the binding is already attached to the preview and production environments). Run `npm run build`, deploy `dist/` with `freebuff-site.json` (preview first, then production), check the live site, and post the update to Discord. See `AGENTS.md` for the standing workflow and `worker/README.md` for the live service and standalone Worker deploy notes.
 
 ## Credits and licenses
 

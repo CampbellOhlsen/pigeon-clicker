@@ -64,6 +64,21 @@ import {
 import { drawUpgradeIcon, makeIconCanvas } from './icons.js';
 import { SoundEngine } from './audio.js';
 import { clamp } from './pixel.js';
+import {
+  LIVE_NOTES,
+  LIVE_PRESENCE_EVERY_MS,
+  LIVE_SCORE_EVERY_MS,
+  createLiveClient,
+  createNameGate,
+} from './live.js';
+import {
+  NAME_MAX,
+  NAME_MESSAGES,
+  NAME_RULES_TEXT,
+  generateDeviceToken,
+  isValidToken,
+  nameKey,
+} from '../worker/names.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -105,9 +120,23 @@ const dom = {
   btnSettings: $('btn-settings'),
   achCount: $('ach-count'),
   featherCount: $('feather-count'),
+  playerPill: $('player-pill'),
+  playerCount: $('player-count'),
+  liveTag: $('live-tag'),
+  liveList: $('live-list'),
+  liveEmpty: $('live-empty'),
+  liveSpotWrap: $('live-spot-wrap'),
+  liveSpot: $('live-spot'),
+  liveNote: $('live-note'),
+  btnRename: $('btn-rename'),
   toastStack: $('toast-stack'),
   modalBackdrop: $('modal-backdrop'),
   modal: $('modal'),
+  nameForm: null,
+  nameInput: null,
+  nameSubmit: null,
+  nameError: null,
+  nameCount: null,
 };
 
 const sceneCtx = dom.scene.getContext('2d');
@@ -179,6 +208,17 @@ const runtime = {
   evoStageKey: '',
   saveWarned: false,
   reducedMotion: false,
+  nameMode: 'first',
+  nameForcedError: '',
+  live: {
+    client: null,
+    timer: 0,
+    lastPresenceAt: 0,
+    lastScoreAt: 0,
+    gate: null,
+    pendingOffline: null,
+    pendingNameRefusal: '',
+  },
 };
 
 const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -1640,6 +1680,7 @@ function updateAllUI() {
   updateEventTimerUI();
   updateOverlayLive();
   updateSaveStatus();
+  updateLiveSpotValues();
 }
 
 function saveGame() {
@@ -1650,6 +1691,346 @@ function saveGame() {
   }
   updateSaveStatus();
   return ok;
+}
+
+// ---------------------------------------------------------------------------
+// Live Scores + player name
+// ---------------------------------------------------------------------------
+
+// The Worker address comes from the build: VITE_LIVE_API_URL is a full URL or
+// a path; unset means "/api" on this site; empty or "off" turns live off.
+function liveApiUrl() {
+  return import.meta.env ? import.meta.env.VITE_LIVE_API_URL : undefined;
+}
+
+const liveClient = createLiveClient({ baseUrl: liveApiUrl() });
+runtime.live.client = liveClient;
+
+const LIVE_AVATAR_COLORS = ['#ffd23f', '#6fe3c0', '#7bdcff', '#a78bfa', '#ff6b5e'];
+const LIVE_AVATAR_ME = '#c9bfe0';
+let liveBoardKey = '';
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function ensureDeviceToken() {
+  if (isValidToken(state.deviceToken)) return false;
+  state.deviceToken = generateDeviceToken();
+  return true;
+}
+
+function avatarLetter(name) {
+  const text = String(name || '').trim();
+  return (text[0] || '?').toUpperCase();
+}
+
+function fillLiveRow(row, { rank, name, cps, crumbs, you = false, top = false }) {
+  row.className = you ? 'live-spot' : 'live-row';
+  const rankEl = document.createElement('span');
+  rankEl.className = 'live-rank' + (top && !you ? ' is-top' : '');
+  if (you) rankEl.id = 'live-spot-rank';
+  rankEl.textContent = String(rank);
+  const avatar = document.createElement('span');
+  avatar.className = 'live-avatar';
+  avatar.setAttribute('aria-hidden', 'true');
+  avatar.textContent = avatarLetter(name);
+  const rankNumber = Math.max(1, Number(rank) || 1);
+  avatar.style.setProperty('--av', you ? LIVE_AVATAR_ME : LIVE_AVATAR_COLORS[(rankNumber - 1) % LIVE_AVATAR_COLORS.length]);
+  const nameWrap = document.createElement('span');
+  nameWrap.className = 'live-name-wrap';
+  const nameEl = document.createElement('span');
+  nameEl.className = 'live-name';
+  nameEl.textContent = name;
+  nameWrap.appendChild(nameEl);
+  if (you) {
+    const chip = document.createElement('span');
+    chip.className = 'you-chip';
+    chip.textContent = 'YOU';
+    nameWrap.appendChild(chip);
+  }
+  const cpsEl = document.createElement('span');
+  cpsEl.className = 'live-cps';
+  if (you) cpsEl.id = 'live-spot-cps';
+  cpsEl.textContent = `+${formatRate(cps)}/s`;
+  const stashEl = document.createElement('span');
+  stashEl.className = 'live-stash';
+  if (you) stashEl.id = 'live-spot-stash';
+  stashEl.textContent = formatNumber(crumbs);
+  row.replaceChildren(rankEl, avatar, nameWrap, cpsEl, stashEl);
+  return row;
+}
+
+function liveRankLabel(board) {
+  if (!board || !state.playerName) return '–';
+  if (board.you && board.you.name && nameKey(board.you.name) === nameKey(state.playerName)) return String(board.you.rank);
+  return '–';
+}
+
+function renderLiveUI(force = false) {
+  const view = liveClient.view();
+  const online = view.online;
+  const isLive = online !== null;
+
+  if (dom.playerPill) {
+    dom.playerPill.hidden = !isLive;
+    if (isLive && dom.playerCount) setText(dom.playerCount, formatWhole(online));
+  }
+  if (dom.liveTag) dom.liveTag.hidden = !isLive;
+  if (dom.liveNote) {
+    let note = LIVE_NOTES.live;
+    if (view.offline) note = view.board ? LIVE_NOTES.offlineLast : LIVE_NOTES.offlineFirst;
+    setText(dom.liveNote, note);
+  }
+
+  const board = view.board;
+  const top = board && Array.isArray(board.top) ? board.top.slice(0, 5) : [];
+  const boardKey = JSON.stringify([isLive, top]);
+  if (force || boardKey !== liveBoardKey) {
+    liveBoardKey = boardKey;
+    if (dom.liveList) {
+      dom.liveList.replaceChildren(
+        ...top.map((entry, index) => {
+          const rank = Number(entry.rank) || index + 1;
+          const row = document.createElement('li');
+          return fillLiveRow(row, { rank, name: entry.name, cps: entry.cps, crumbs: entry.crumbs, top: rank === 1 });
+        })
+      );
+    }
+    if (dom.liveEmpty) {
+      const showEmpty = isLive && top.length === 0;
+      dom.liveEmpty.hidden = !showEmpty;
+      if (showEmpty) setText(dom.liveEmpty, LIVE_NOTES.empty);
+    }
+  }
+
+  const hasName = !!state.playerName;
+  if (dom.liveSpotWrap) dom.liveSpotWrap.hidden = !hasName;
+  if (dom.btnRename) dom.btnRename.hidden = !hasName;
+  if (hasName && dom.liveSpot) {
+    const rank = liveRankLabel(board);
+    const spotKey = JSON.stringify([state.playerName, rank]);
+    if (force || dom.liveSpot.dataset.key !== spotKey) {
+      dom.liveSpot.dataset.key = spotKey;
+      fillLiveRow(dom.liveSpot, { rank, name: state.playerName, cps: 0, crumbs: 0, you: true });
+    }
+  }
+  updateLiveSpotValues();
+}
+
+function updateLiveSpotValues() {
+  if (!state.playerName || !dom.liveSpot || !dom.liveSpotWrap || dom.liveSpotWrap.hidden) return;
+  const stats = getStats(state, Date.now(), 0);
+  const cpsEl = dom.liveSpot.querySelector('#live-spot-cps');
+  const stashEl = dom.liveSpot.querySelector('#live-spot-stash');
+  if (cpsEl) setText(cpsEl, `+${formatRate(stats.cps)}/s`);
+  if (stashEl) setText(stashEl, formatNumber(state.crumbs));
+}
+
+async function livePing(token) {
+  await liveClient.pingPresence(token);
+  renderLiveUI();
+  updateLiveSpotValues();
+}
+
+async function livePostScore() {
+  if (!state.playerName) return;
+  const stats = getStats(state, Date.now(), runtime.frenzy);
+  const result = await liveClient.submitScore({
+    token: state.deviceToken,
+    name: state.playerName,
+    crumbs: Math.floor(state.crumbs),
+    cps: stats.cps,
+  });
+  if (result && result.ok) {
+    renderLiveUI(true);
+  } else if (result && !result.offline && (result.code === 'taken' || result.code === 'clean')) {
+    handleSavedNameRefused(result.code === 'taken' ? NAME_MESSAGES.taken : NAME_MESSAGES.clean);
+  } else {
+    renderLiveUI();
+  }
+}
+
+// Ping about every 25 s and post the score about every 10 s while visible.
+function liveTick() {
+  if (document.hidden) return;
+  if (runtime.modal === 'name') return;
+  if (!isValidToken(state.deviceToken)) return;
+  const now = Date.now();
+  if (now - runtime.live.lastPresenceAt >= LIVE_PRESENCE_EVERY_MS) {
+    runtime.live.lastPresenceAt = now;
+    livePing(state.deviceToken);
+  }
+  if (state.playerName && now - runtime.live.lastScoreAt >= LIVE_SCORE_EVERY_MS) {
+    runtime.live.lastScoreAt = now;
+    livePostScore();
+  }
+}
+
+function startLiveLoop() {
+  if (runtime.live.timer) return;
+  runtime.live.timer = window.setInterval(liveTick, 1000);
+}
+
+// A saved name was refused by the Worker (for example it was taken while the
+// player was offline). Clear it from the save and ask for a new one.
+function handleSavedNameRefused(message) {
+  if (!state.playerName) return;
+  state.playerName = '';
+  saveGame();
+  renderLiveUI(true);
+  if (!runtime.modal) {
+    openNameModal('first', message);
+  } else if (runtime.modal !== 'name') {
+    runtime.live.pendingNameRefusal = message;
+  }
+}
+
+function openNameModal(mode = 'rename', error = '') {
+  const mandatory = mode === 'first';
+  runtime.nameMode = mandatory ? 'first' : 'rename';
+  runtime.nameForcedError = error || '';
+  openModal('name', { mandatory, error: error || '' }, { silent: false });
+}
+
+function nameModalHtml() {
+  const mandatory = runtime.modalData?.mandatory !== false;
+  const title = mandatory ? 'Pick your player name' : 'Change your player name';
+  const kicker = mandatory ? 'WELCOME TO THE PARK' : 'LIVE SCORES';
+  const lead = mandatory
+    ? 'Every pigeon needs a name. Pick yours to enter the park and join the <strong>Live Scores</strong> board.'
+    : 'Pick a new name for the <strong>Live Scores</strong> board. Your crumbs and progress stay exactly as they are.';
+  const close = mandatory
+    ? ''
+    : '<button type="button" class="modal-close" data-action="close-modal" aria-label="Close window">×</button>';
+  const value = mandatory ? '' : state.playerName;
+  const submitLabel = mandatory ? 'Start pecking' : 'Save name';
+  return `
+    <div class="modal-head">
+      <div class="modal-heading">
+        <span class="modal-hero-icon" data-pixel-icon="friends" aria-hidden="true"></span>
+        <div>
+          <span class="modal-kicker">${kicker}</span>
+          <h2 id="modal-title">${title}</h2>
+        </div>
+      </div>
+      <div class="modal-head-right">${close}</div>
+    </div>
+    <p class="modal-lead">${lead}</p>
+    <form id="name-form" class="name-form" novalidate autocomplete="off">
+      <label class="name-label" for="name-input">Player name</label>
+      <div class="name-input-row">
+        <input id="name-input" class="name-input" name="playerName" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="e.g. Crumb Lord" value="${escapeHtml(value)}" aria-describedby="name-rules name-error" aria-invalid="false" />
+        <span class="name-count" id="name-count" aria-hidden="true">0 / ${NAME_MAX}</span>
+      </div>
+      <p class="name-rules" id="name-rules">${NAME_RULES_TEXT}</p>
+      <p class="name-error" id="name-error" role="alert" hidden></p>
+      <div class="name-actions">
+        <button type="submit" class="btn btn-primary name-submit" id="name-submit" disabled>${submitLabel}</button>
+      </div>
+    </form>
+  `;
+}
+
+function cacheNameDom() {
+  dom.nameForm = dom.modal.querySelector('#name-form');
+  dom.nameInput = dom.modal.querySelector('#name-input');
+  dom.nameSubmit = dom.modal.querySelector('#name-submit');
+  dom.nameError = dom.modal.querySelector('#name-error');
+  dom.nameCount = dom.modal.querySelector('#name-count');
+}
+
+function setupNameGate() {
+  const mode = runtime.nameMode === 'first' ? 'first' : 'rename';
+  const gate = createNameGate({
+    claim: (rawName) =>
+      liveClient.submitScore({
+        token: state.deviceToken,
+        name: rawName,
+        crumbs: Math.floor(state.crumbs),
+        cps: getStats(state, Date.now(), 0).cps,
+      }),
+    accept: ({ name, offline }) => acceptPlayerName(name, { offline, mode }),
+  });
+  gate.setValue(mode === 'rename' ? state.playerName : '');
+  runtime.live.gate = gate;
+  cacheNameDom();
+  syncNameForm();
+}
+
+function syncNameForm() {
+  dom.nameForm = dom.nameForm || dom.modal.querySelector('#name-form');
+  dom.nameInput = dom.nameInput || dom.modal.querySelector('#name-input');
+  const gate = runtime.live.gate;
+  if (!gate || !dom.nameInput || !dom.nameSubmit) return;
+  const snapshot = gate.state;
+  const message = runtime.nameForcedError || snapshot.error || '';
+  const length = dom.nameInput.value.length;
+  if (dom.nameCount) {
+    setText(dom.nameCount, `${length} / ${NAME_MAX}`);
+    dom.nameCount.classList.toggle('is-over', length > NAME_MAX);
+  }
+  if (dom.nameError) {
+    dom.nameError.hidden = !message;
+    setText(dom.nameError, message);
+  }
+  dom.nameInput.classList.toggle('is-error', !!message);
+  dom.nameInput.setAttribute('aria-invalid', message ? 'true' : 'false');
+  // A refusal (taken or rude name) keeps the button off until the name changes.
+  dom.nameSubmit.disabled = !snapshot.canSubmit || !!snapshot.error;
+  setText(dom.nameSubmit, snapshot.busy ? 'Checking...' : runtime.nameMode === 'first' ? 'Start pecking' : 'Save name');
+}
+
+function handleNameInput(event) {
+  if (!event.target || event.target.id !== 'name-input') return;
+  const gate = runtime.live.gate;
+  if (!gate) return;
+  runtime.nameForcedError = '';
+  gate.setValue(event.target.value);
+  syncNameForm();
+}
+
+async function handleNameSubmit(event) {
+  if (!event.target || event.target.id !== 'name-form') return;
+  event.preventDefault();
+  const gate = runtime.live.gate;
+  if (!gate || !dom.nameInput) return;
+  runtime.nameForcedError = '';
+  if (dom.nameInput.value !== gate.state.value) gate.setValue(dom.nameInput.value);
+  const snapshot = gate.state;
+  if (!snapshot.canSubmit || snapshot.error) {
+    syncNameForm();
+    dom.nameInput.focus({ preventScroll: true });
+    return;
+  }
+  const pending = gate.submit();
+  syncNameForm();
+  const result = await pending;
+  if (runtime.live.gate !== gate) return;
+  if (!result.done) {
+    syncNameForm();
+    if (dom.nameInput) dom.nameInput.focus({ preventScroll: true });
+    sound.error();
+  }
+}
+
+function acceptPlayerName(name, { offline = false, mode = 'rename' } = {}) {
+  state.playerName = name;
+  ensureDeviceToken();
+  runtime.nameForcedError = '';
+  runtime.live.lastScoreAt = Date.now();
+  if (!offline) runtime.live.lastPresenceAt = 0;
+  saveGame();
+  runtime.live.gate = null;
+  closeModal(true);
+  renderLiveUI(true);
+  sound.click();
+  const report = runtime.live.pendingOffline;
+  if (report) {
+    runtime.live.pendingOffline = null;
+    openModal('offline', { report }, { silent: true });
+  }
+  if (mode === 'first') runtime.live.lastScoreAt = Date.now();
 }
 
 // ---------------------------------------------------------------------------
@@ -1744,19 +2125,42 @@ function openModal(kind, data = {}, opts = {}) {
   renderModal();
   if (!opts.silent) sound.click();
   window.requestAnimationFrame(() => {
-    if (dom.modal && runtime.modal) dom.modal.focus({ preventScroll: true });
+    if (!dom.modal || !runtime.modal) return;
+    // The name card focuses its own text box.
+    if (runtime.modal === 'name') return;
+    dom.modal.focus({ preventScroll: true });
   });
 }
 
-function closeModal() {
+function closeModal(force = false) {
   if (!runtime.modal) return;
+  // The first-play name card cannot be dismissed; the player must pick a name.
+  if (runtime.modal === 'name' && !force && runtime.modalData?.mandatory !== false) return;
+  const wasName = runtime.modal === 'name';
   runtime.modal = null;
   runtime.modalData = null;
   runtime.modalConfirmUntil = 0;
   runtime.resetConfirmUntil = 0;
+  dom.nameForm = null;
+  dom.nameInput = null;
+  dom.nameSubmit = null;
+  dom.nameError = null;
+  dom.nameCount = null;
   dom.modalBackdrop.hidden = true;
   dom.modal.innerHTML = '';
   document.body.classList.remove('modal-open');
+  if (wasName) {
+    runtime.live.gate = null;
+    runtime.nameForcedError = '';
+  }
+  if (runtime.live.pendingNameRefusal && !runtime.modal) {
+    const message = runtime.live.pendingNameRefusal;
+    runtime.live.pendingNameRefusal = '';
+    runtime.nameMode = 'first';
+    runtime.nameForcedError = message;
+    openModal('name', { mandatory: true, error: message }, { silent: true });
+    return;
+  }
   const previous = runtime.previousFocus;
   runtime.previousFocus = null;
   if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
@@ -1794,8 +2198,15 @@ function renderModal() {
   else if (runtime.modal === 'migration') dom.modal.innerHTML = migrationModalHtml();
   else if (runtime.modal === 'settings') dom.modal.innerHTML = settingsModalHtml();
   else if (runtime.modal === 'offline') dom.modal.innerHTML = offlineModalHtml(runtime.modalData?.report);
+  else if (runtime.modal === 'name') dom.modal.innerHTML = nameModalHtml();
   hydrateIcons(dom.modal);
   dom.modal.scrollTop = 0;
+  if (runtime.modal === 'name') {
+    setupNameGate();
+    window.requestAnimationFrame(() => {
+      if (runtime.modal === 'name' && dom.nameInput) dom.nameInput.focus({ preventScroll: true });
+    });
+  }
 }
 
 function modalHeader(kicker, title, extraRight = '', iconId = null) {
@@ -2182,10 +2593,19 @@ function resetAllProgress() {
     musicVolume: state.musicVolume,
     soundVolume: state.soundVolume,
   };
+  // The device token stays on this device; the old name is released when the
+  // next name is claimed (the Worker keeps one name per device).
+  const keepToken = isValidToken(state.deviceToken) ? state.deviceToken : '';
   clearSavedState(storage);
   const now = Date.now();
   state = createInitialState(now);
   Object.assign(state, keepAudio);
+  state.deviceToken = keepToken;
+  runtime.live.lastPresenceAt = 0;
+  runtime.live.lastScoreAt = 0;
+  runtime.live.pendingOffline = null;
+  runtime.live.pendingNameRefusal = '';
+  runtime.live.gate = null;
 
   window.clearTimeout(runtime.bannerTimer);
   runtime.stageIndex = 0;
@@ -2223,12 +2643,14 @@ function resetAllProgress() {
   updateStageChip();
   updateAllUI();
   saveGame();
+  renderLiveUI(true);
   showToast({
     kind: 'info',
     icon: 'beak',
     title: 'Fresh start!',
     desc: 'A scruffy pigeon wakes up hungry again. The crumbs await.',
   });
+  openNameModal('first');
 }
 
 // ---------------------------------------------------------------------------
@@ -2238,6 +2660,9 @@ function resetAllProgress() {
 function handleVisibilityChange() {
   if (document.hidden) {
     runtime.hiddenAt = Date.now();
+    // Ping and post straight away when the tab is visible again.
+    runtime.live.lastPresenceAt = 0;
+    runtime.live.lastScoreAt = 0;
     saveGame();
     if (runtime.event || runtime.overlay) finishEvent(Date.now());
     runtime.frenzy = 0;
@@ -2376,6 +2801,7 @@ function bindEvents() {
   dom.btnMigration.addEventListener('click', () => openModal('migration'));
   dom.btnSettings.addEventListener('click', () => openModal('settings'));
   dom.btnSound.addEventListener('click', toggleMasterSound);
+  if (dom.btnRename) dom.btnRename.addEventListener('click', () => openNameModal('rename'));
 
   dom.buyModes.querySelectorAll('.buy-mode').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2431,7 +2857,9 @@ function bindEvents() {
 
   dom.modal.addEventListener('click', handleModalAction);
   dom.modal.addEventListener('input', handleAudioSliderInput);
+  dom.modal.addEventListener('input', handleNameInput);
   dom.modal.addEventListener('change', handleAudioSliderChange);
+  dom.modal.addEventListener('submit', handleNameSubmit);
   dom.modal.addEventListener('keydown', trapModalFocus);
   dom.modalBackdrop.addEventListener('pointerdown', (event) => {
     if (event.target === dom.modalBackdrop) closeModal();
@@ -2467,6 +2895,9 @@ function gameLoop(perfNow) {
     const now = Date.now();
 
     if (!document.hidden) {
+      // The park waits for a player name on first play before it counts.
+      const waitingForName = runtime.modal === 'name' && (!runtime.modalData || runtime.modalData.mandatory !== false);
+      if (!waitingForName) {
       const peckT = (perfNow - runtime.peckStartedAt) / 200;
       runtime.peckP = peckCurve(peckT);
 
@@ -2511,6 +2942,7 @@ function gameLoop(perfNow) {
         runtime.lastUiPerf = perfNow;
         updateAllUI();
       }
+      }
     }
   } finally {
     // Always schedule the next frame, even if one update throws, so the game never freezes.
@@ -2535,6 +2967,12 @@ function init() {
   updateAllUI();
   updateStageChip();
   exposeDebugApi();
+
+  // Live Scores: one device token per save, a saved name skips the name card.
+  const tokenAdded = ensureDeviceToken();
+  if (tokenAdded && state.playerName) saveGame();
+  renderLiveUI(true);
+  startLiveLoop();
 
   // Unlock achievements that loading or offline earnings may have completed.
   const now = Date.now();
@@ -2566,7 +3004,12 @@ function init() {
 
   // Quick reloads still collect their crumbs silently; the welcome-back
   // report is only shown when the pigeon was actually away for a while.
-  if (offlineReport && offlineReport.earnings > 0 && offlineReport.rawSeconds >= 60) {
+  const welcomeBack = offlineReport && offlineReport.earnings > 0 && offlineReport.rawSeconds >= 60;
+  if (!state.playerName) {
+    // First play (or a save from before names): pick a name before the park counts.
+    runtime.live.pendingOffline = welcomeBack ? offlineReport : null;
+    openNameModal('first');
+  } else if (welcomeBack) {
     openModal('offline', { report: offlineReport }, { silent: true });
   }
 

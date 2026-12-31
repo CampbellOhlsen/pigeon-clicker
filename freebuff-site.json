@@ -6,6 +6,21 @@
       "name": "worker.js",
       "type": "esm",
       "path": "worker.js"
+    },
+    {
+      "name": "worker/live.js",
+      "type": "esm",
+      "path": "worker/live.js"
+    },
+    {
+      "name": "worker/d1-store.js",
+      "type": "esm",
+      "path": "worker/d1-store.js"
+    },
+    {
+      "name": "worker/names.js",
+      "type": "esm",
+      "path": "worker/names.js"
     }
   ],
   "assetsDirectory": "dist",

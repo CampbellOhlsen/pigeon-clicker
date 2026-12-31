@@ -2,6 +2,34 @@
 
 All notable changes to PIGEON CLICKER are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Live Scores, Player Count and Player Names (2026-12-31)
+
+### Added
+
+- **Player count pill:** header action row, left of Trophies, with a green dot and `N PLAYING NOW`, where `N` is the number of distinct device tokens seen by the live service in the last 60 seconds. Each visible tab pings about every 25 s. Hidden while the live service is off or has not answered.
+- **Live Scores panel:** top of the right column above Pigeon Enterprises on desktop, between Pigeon Evolution and Pigeon Enterprises on phones; compact landscape scrolls the right column as one with Live Scores on top. Title, green LIVE tag, top 5 rows (rank, square initial avatar, name, crumbs per second, best crumb stash), a pinned gold `YOUR SPOT` row with rank, name, YOU chip, crumbs per second and stash, the footer line "Scores update live while you play." and a small "Change name" control. Pigeon Enterprises keeps its own scroll. When the service is off, the last list stays and one quiet line explains it.
+- **First-play name card:** themed modal in the existing panel style that asks for a player name before the park counts. The rules are shown (3 to 16 characters, letters, numbers and spaces only, no leading or trailing spaces). Keyboard focus is trapped, 44 px touch targets, and it cannot be dismissed until a name is accepted. "Change name" reopens the same card.
+- **Name rules shared by browser and Worker** (`worker/names.js`): length, charset, leading/trailing spaces, a bad-word filter that normalises case, spaces, punctuation and leetspeak, and device tokens. Refusals show `Pick a cleaner name.` and never reach the board or the save.
+- **Unique names:** checked by the Worker on claim, case-insensitive, owned by a random device token created once and saved. A taken name is refused with `That name is taken. Pick another.` and keeps focus in the box. The same device keeps its own name, renaming releases the old name, and a name untouched for 60 days can be released.
+- **Live service:** `/api/presence` and `/api/scores` on the same Sites Worker (`worker.js`), stored in D1 (`DB` binding, tables created lazily), with rate limits per IP and token, a 2 KB body cap, CORS and `503` fallback when no database is bound. Optional standalone Worker entry, `wrangler.toml` and deploy notes in `worker/README.md`.
+- **Client module** `src/live.js`: Live Scores client with offline fallback, name input evaluation and the name claim gate. `VITE_LIVE_API_URL` sets the Worker URL at build time (unset → `/api`, `off` or empty → live off).
+- **Tests:** `tests/names.test.js` (length, charset, spaces, case-insensitive duplicates, leet/punctuation bypasses, clean names, tokens, save fields, old saves, hostile stored values) and `tests/live.test.js` (Worker handler with a fake store: presence window, dedupe, best stash, top 5, rank, name ownership, 60-day release, rename release, validation re-check, rate limits, size caps, CORS; client offline fallback, gate behaviour, refused names never reaching the board).
+
+### Changed
+
+- Save gains `playerName` and `deviceToken` inside version 1 with safe defaults; old saves load with an empty name and get the name card on first launch. Refused or invalid stored names are dropped. Reset all progress keeps the device token and asks for a new name.
+- Game simulation pauses while the mandatory name card is open, so the park counts only after a name is accepted.
+- README, AGENTS and worker/README document the live service, name rules, build-time URL and deploy notes.
+
+### Not changed
+
+- Economy, tuning, upgrades, evolution, events, achievements, Migration, audio, licensed art, palette, save seal and the read-only production debug API. The game works as before when the live service is off.
+
+### Notes
+
+- The browser can claim any score or stash; this is accepted for a friendly board. No replay checks were added, and there is no server authority over game progress.
+- The bad-word list is not printed in the UI, replies or docs.
+
 ## [Unreleased] — Dusk Park Palette and Licensed Pixel Art (2026-12-31)
 
 ### Changed

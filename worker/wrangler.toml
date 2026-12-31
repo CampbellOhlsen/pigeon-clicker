@@ -1,0 +1,13 @@
+# Example Wrangler config for hosting Live Scores as a separate Worker.
+# Replace database_id with the id from `wrangler d1 create pigeon-live-scores`.
+# The live site does not need this file: its Worker serves /api/presence and
+# /api/scores with the DB binding attached through Sites.
+
+name = "pigeon-clicker-live"
+main = "index.js"
+compatibility_date = "2026-12-30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pigeon-live-scores"
+database_id = "00000000-0000-0000-0000-000000000000"

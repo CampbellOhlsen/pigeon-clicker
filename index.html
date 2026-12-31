@@ -27,6 +27,11 @@
         </div>
 
         <nav class="top-actions" aria-label="Game menus">
+          <div id="player-pill" class="player-pill" hidden>
+            <span class="player-dot" aria-hidden="true"></span>
+            <span id="player-count">0</span>
+            <span>PLAYING NOW</span>
+          </div>
           <button id="btn-achievements" class="top-btn" type="button" title="Trophy shelf">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M8 4h8v2h3v3c0 2.6-1.9 4.7-4.4 5.1A5 5 0 0 1 13 16.8V19h3v2H8v-2h3v-2.2A5 5 0 0 1 9.4 14.1C6.9 13.7 5 11.6 5 9V6h3V4Zm-1 4v1c0 1.5.9 2.8 2.2 3.2A5 5 0 0 1 9 11V8H7Zm10 0h-2v3a5 5 0 0 1-.2 1.2C16.1 11.8 17 10.5 17 9V8Z" />
@@ -129,7 +134,27 @@
           </section>
         </section>
 
-        <aside class="panel upgrades-panel" aria-label="Upgrades">
+        <div class="side-col">
+          <section class="panel live-panel" id="live-panel" aria-labelledby="live-title">
+            <div class="panel-head live-head">
+              <div>
+                <h2 id="live-title">Live Scores</h2>
+                <p class="muted">Who is stacking crumbs right now.</p>
+              </div>
+              <span class="live-tag" id="live-tag" hidden><i class="live-dot" aria-hidden="true"></i>LIVE</span>
+            </div>
+            <ol class="live-list" id="live-list" aria-label="Top players"></ol>
+            <p class="live-empty" id="live-empty" hidden></p>
+            <div class="live-spot-wrap" id="live-spot-wrap" hidden>
+              <div class="live-spot-label" aria-hidden="true"><span>YOUR SPOT</span></div>
+              <div class="live-spot" id="live-spot"></div>
+            </div>
+            <div class="live-foot">
+              <span class="live-note" id="live-note" aria-live="polite">Scores update live while you play.</span>
+              <button type="button" class="live-rename" id="btn-rename" hidden>Change name</button>
+            </div>
+          </section>
+          <aside class="panel upgrades-panel" aria-label="Upgrades">
           <div class="panel-head upgrades-head">
             <div>
               <h2>Pigeon Enterprises</h2>
@@ -147,7 +172,8 @@
             <span id="save-status">Auto-save on</span>
             <span class="foot-tip">Tip: peck fast to fill Frenzy.</span>
           </div>
-        </aside>
+          </aside>
+        </div>
       </main>
 
       <footer class="page-foot">
