@@ -1,0 +1,27 @@
+name: Sync path art
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-path-b.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Pull changed files
+        run: |
+          curl -fsSL https://pigeon-clicker-nhnd70-preview.freebuff.site/sync-path.tar.gz -o /tmp/sync.tar.gz
+          echo "2daf7d6c26a5becf72164bede344768c878f6c35c4d6f73cf58a0f774d28f155  /tmp/sync.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/sync.tar.gz -C .
+          rm -f .github/workflows/sync-path-b.yml
+      - name: Commit
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add src/art.js CHANGELOG.md
+          git commit -m "Extend park path to the top of the lawn and fan cobblestones along the path angle"
+          git push
