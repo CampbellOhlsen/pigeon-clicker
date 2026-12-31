@@ -10,7 +10,7 @@ A pixel-art incremental clicker game. Help one scruffy street pigeon rise from z
 - Peck the pigeon to earn crumbs, fill Frenzy and evolve through 8 pigeon forms.
 - 10 upgrades with x1, x10 and Max buy modes, plus Migration prestige and Feathers.
 - 6 park events, including bread truck and seagull mini-games, golden crumbs and a shopkeeper.
-- 13 achievements, offline earnings, automatic saving and synthesized sound.
+- 13 achievements, offline earnings, automatic saving and licensed music and sound effects.
 - Built with plain JavaScript, Canvas and CSS. No game engine and no runtime dependencies.
 
 ## How to play
@@ -20,7 +20,7 @@ A pixel-art incremental clicker game. Help one scruffy street pigeon rise from z
 - **Park events:** claim sandwiches, the old lady's x2 buff (30s) and the Golden Crumb (+1% forever). The shopkeeper cuts production by 40% for 18s. Bread Truck and Seagull Invasion open mini-games.
 - **Evolve:** run crumbs unlock 8 stages, each with a permanent production multiplier for that run.
 - **Migrate:** at 1,000,000 run crumbs, reset the run for permanent Feathers and cosmetics.
-- **Menus:** Trophies, Migration, Sound and Settings sit in the top bar. Settings explains the rules and resets all progress (with a second confirmation tap).
+- **Menus:** Trophies, Migration, Sound and Settings sit in the top bar. Settings explains the rules, sets music and sound effect mutes and volumes, and resets all progress (with a second confirmation tap).
 - **Offline:** closing or hiding the game earns 50% of idle income, up to 8 hours. The welcome-back window reports what you earned.
 
 ## Economy rules
@@ -90,16 +90,25 @@ The first event comes from the four friendly events (sandwich, old lady, golden 
 
 First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baron (10,000,000), Public Enemy (reach Mafia Pigeon), Feathered Billionaire (1,000,000,000), Peck Enthusiast (250 pecks), Golden Tongue (5 Golden Crumbs), Upgrade Addict (50 upgrade levels), Empire Builder (own all 10 upgrade types), Migration Season (complete a Migration), Fashion Icon (unlock a cosmetic), Cosmic Authority (reach Intergalactic Bread Emperor).
 
+## Audio
+
+- The background music is **"Carefree"** by Kevin MacLeod (incompetech.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). All sound effects are CC0 from OpenGameArt creators. Every track and sound, with its author, licence, source page and any format changes, is listed in [`CREDITS.md`](CREDITS.md).
+- Audio files are real OGG recordings and music bundled under `assets/audio/`. No sound is generated in code, and no AI-generated audio is used. Music is 1.26 MB; each sound effect is under 60 KB.
+- Browser autoplay rules are respected: no audio plays before the first tap, click or key press. Music starts on that first interaction (the first peck) and loops. The top-bar speaker button mutes both channels.
+- **Settings → Audio** has separate Music and Sound effects mute buttons (`aria-pressed`) and 0–100% volume sliders. Changes apply immediately and are saved in the save file. Reset all progress keeps these audio settings.
+- If a sound effect fails to load, the engine falls back to the soft click. If the music file fails to load, the game stays silent but fully playable. Failures never throw or break gameplay.
+
 ## Saving and recovery
 
-- Save key: `pigeon-clicker-save-v1`, format version 1, in `localStorage`. A full save is about 600–900 bytes and does not grow over time.
+- Save key: `pigeon-clicker-save-v1`, format version 1, in `localStorage`. A full save is about 700–1000 bytes and does not grow over time.
 - Autosave runs every 4 seconds while the game is visible, and also on purchases, achievements, event results, migration, reset, hiding the tab and leaving the page.
 - Saves are validated field by field: unknown fields and IDs are dropped, numbers are clamped to finite ranges, upgrade levels are capped, saved buffs can last at most 60 seconds past load, and a save inside the future or with no `lastSeen` timestamp earns no offline crumbs.
 - Unversioned (version 0) saves are migrated by filling missing sections. Future-version saves are still normalized field by field, never trusted blindly.
 - A save that is not valid JSON, is not an object or is larger than 64 KB is treated as damaged: the game starts fresh, tells the player with the "Save data was damaged" message and writes a fresh save.
 - If browser storage is blocked or full, the game stays playable and shows "Saving unavailable" once plus "Save failed: storage blocked or full" in the shop footer. The message goes away after a later save succeeds.
 - A crash during an event loses only the event screen: events are not persisted in the save, saved crumbs and buffs stay valid, and buff end times are clamped when the save loads.
-- "Reset all progress" asks for a second tap, clears the save, and starts a fresh run while keeping the sound setting.
+- Audio preferences saved in the save: `soundOn`, `musicOn`, `musicVolume` and `soundVolume` (0–100). Old saves without the new fields default to music on at 60% and sound at 80%; an old save with `soundOn: false` keeps music muted too.
+- "Reset all progress" asks for a second tap, clears the save, and starts a fresh run while keeping the audio settings.
 
 ## Accessibility and controls
 
@@ -109,6 +118,7 @@ First Peck, Crumb Collector (1,000 lifetime), Local Menace (100,000), Bread Baro
 - The park canvas blocks page scroll, text selection and the long-press context menu; it also uses `touch-action: none`.
 - With `prefers-reduced-motion: reduce`, CSS animation and transitions stop, and the game turns off screen shake, particles, confetti, drifting floaters, blinking and ambient canvas motion.
 - The Frenzy meter exposes `role="meter"` with its current value and text.
+- Settings audio controls are labelled: the Music and Sound effects buttons show ON/OFF with `aria-pressed`, volume sliders are 44 px tall with `aria-valuetext`, and arrow keys adjust a focused slider. The top-bar speaker button reports "Mute sound" or "Turn sound on".
 
 ## Run locally
 
@@ -121,13 +131,13 @@ Open http://localhost:3000.
 
 ```bash
 npm run build      # production build in dist/
-npm test           # 56 Node tests: economy, saves, offline, events, achievements, reset, simulation, formatting
+npm test           # 63 Node tests: economy, saves, offline, events, achievements, reset, audio settings, simulation, formatting
 npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 ```
 
 - Tests use the built-in `node:test` runner (Node 20+; developed on Node 24). No test dependencies.
 - The simulation imports the same `getStats`, `getUpgradeCost`, `buyUpgrade` and `addCrumbs` functions as the game. At 5 clicks/sec it reaches Intergalactic Bread Emperor in 24m 49s.
-- `window.__PIGEON__` exposes read-only state plus helpers (`peck`, `buy`, `addCrumbs`, `forceEvent`, `claimEvent`, `openModal`, `reset`, `finishEvent`, `migrateNow`, `save`) for automated checks and debugging. It is not linked from the UI.
+- `window.__PIGEON__` exposes read-only state plus helpers (`peck`, `buy`, `addCrumbs`, `forceEvent`, `claimEvent`, `openModal`, `reset`, `finishEvent`, `migrateNow`, `save`, `getAudioStatus`) for automated checks and debugging. It is not linked from the UI.
 
 ## Project structure
 
@@ -137,14 +147,15 @@ npm run simulate   # tuning runs at 0, 2 and 5 clicks/sec (2 hours of game time)
 | `src/main.js` | DOM rendering, input, modals, mini-game UI, frame loop, autosave and error messages |
 | `src/art.js` | Pixel-art pigeon, park background cache, scene rendering, particles and floaters |
 | `src/icons.js`, `src/pixel.js` | Pixel icon set and drawing helpers |
-| `src/audio.js` | WebAudio synthesized sound effects |
+| `src/audio.js` | Licensed audio engine: looping music, pooled effects, autoplay unlock, volume/mute syncing and load-failure fallback |
+| `assets/audio/` | Real licensed OGG files: `music-carefree.ogg` and `sfx-*.ogg` sound effects |
 | `src/format.js` | Number, rate, duration, percent and multiplier formatting |
 | `src/style.css` | Layout, theme, phone/landscape rules, touch targets and reduced motion |
 | `index.html` | Static page shell, landmarks, ARIA attributes and modal container |
 | `scripts/simulate.mjs` | Tuning simulation exported for tests and runnable from the CLI |
 | `tests/` | Automated tests for economy, saves, offline earnings, events, achievements, reset, simulation and formatting |
 | `worker.js`, `freebuff-site.json` | Static asset Worker and Sites deploy manifest |
-| `AGENTS.md`, `CHANGELOG.md` | Working rules and change history |
+| `CREDITS.md`, `AGENTS.md`, `CHANGELOG.md` | Audio/font credits and licences, working rules and change history |
 
 ## Deploying
 
@@ -152,7 +163,10 @@ The live site is a static build served by the Sites Worker (`worker.js` returns 
 
 ## Credits and licenses
 
-- **Pixelify Sans** and **Nunito** are bundled locally from Google Fonts under the SIL Open Font License 1.1.
+Full details for every file, including authors, licences, source links and format changes, are in [`CREDITS.md`](CREDITS.md).
+
+- **Music:** "Carefree" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License, <http://creativecommons.org/licenses/by/4.0/>. Re-encoded to OGG Vorbis at 56 kbps for web loading.
+- **Sound effects:** CC0 1.0 from OpenGameArt: farfadet46 (peck pop), Spring Spring (purchase jingle), Robin Lamb (chimes), Fupi (Plingy Coin and Win Jingle), 0new4y (lose trumpet), congusbongus (evolution chime), mdkieran (achievement), Kenney / kenney.nl (soft UI click).
+- **Fonts:** **Pixelify Sans** and **Nunito** are bundled locally from Google Fonts under the SIL Open Font License 1.1.
 - All pixel art is drawn in code (`src/art.js`, `src/icons.js`, `src/pixel.js`). The favicon is original SVG.
-- All sound is synthesized at runtime with WebAudio (`src/audio.js`); no audio files are included.
 - Built with [Vite](https://vite.dev/) as a development and build tool.

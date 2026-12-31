@@ -63,10 +63,11 @@ Code: https://github.com/CampbellOhlsen/pigeon-clicker
 
 - `src/game.js` holds all pure game rules: tuning tables, `getStats`, upgrade costs and purchases, `computeOffline`, Migration, event rewards, save validation (`normalizeState`, `readSave`), and achievements. Put economy logic here so tests can cover it without a browser.
 - `src/main.js` owns DOM, input, modals, mini-game UI, the frame loop, autosave and user-facing error messages. Keep player-facing errors clear and non-blocking.
-- `src/art.js`, `src/icons.js`, `src/pixel.js` hold pixel art; `src/audio.js` synthesizes sound; `src/format.js` formats numbers; `src/style.css` holds layout, touch and reduced-motion rules.
-- `tests/` covers economy math, saves and offline logic, events and both mini-games, achievements, Migration, reset, simulation and formatting. Add tests for any rule change.
+- `src/art.js`, `src/icons.js`, `src/pixel.js` hold pixel art; `src/audio.js` plays the licensed OGG files from `assets/audio/` (pooled sound effects, looping music, autoplay unlock, load-failure fallback); `src/format.js` formats numbers; `src/style.css` holds layout, touch, audio-control and reduced-motion rules.
+- Audio volume and mute rules (`getMusicGain`, `getSoundGain`, `isAudioAudible`, `toggleMasterAudio`, `clampAudioVolume`) and save validation live in `src/game.js`. `assets/audio/` holds the real licensed files; `CREDITS.md` records every source, author and licence. Never add AI-generated audio or synthesized sound.
+- `tests/` covers economy math, saves, offline logic, audio settings and mute/volume logic, events and both mini-games, achievements, Migration, reset, simulation and formatting. Add tests for any rule change.
 - `scripts/simulate.mjs` must keep importing the real game functions so tuning numbers cannot drift from the game.
-- Save key is `pigeon-clicker-save-v1` (version 1, about 600–900 bytes). Bump the version and add a migration path instead of breaking old saves.
+- Save key is `pigeon-clicker-save-v1` (version 1, about 700–1000 bytes). Audio settings (`soundOn`, `musicOn`, `musicVolume`, `soundVolume`) were added inside version 1 with safe defaults for old saves. Bump the version and add a migration path instead of breaking old saves.
 - `window.__PIGEON__` is the debug API for automated checks; keep it working and do not link it from the UI.
 
 ## Environment notes

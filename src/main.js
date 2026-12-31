@@ -1,6 +1,7 @@
 import './style.css';
 import {
   ACHIEVEMENTS,
+  AUDIO_DEFAULTS,
   COSMETICS,
   EVENT_DEFS,
   EVOLUTIONS,
@@ -19,6 +20,7 @@ import {
   addCrumbs,
   buyUpgrade,
   checkAchievements,
+  clampAudioVolume,
   claimRewardEvent,
   clearSavedState,
   computeOffline,
@@ -34,11 +36,13 @@ import {
   getStageIndex,
   getStats,
   getTruckTapReward,
+  isAudioAudible,
   migrate,
   pickEventType,
   readSave,
   registerPeck,
   saveState,
+  toggleMasterAudio,
 } from './game.js';
 import {
   formatDuration,
@@ -133,7 +137,7 @@ if (loadedState) {
   state.lastSeen = bootNow;
 }
 
-const sound = new SoundEngine(state.soundOn);
+const sound = new SoundEngine(state);
 
 const runtime = {
   stageIndex: getStageIndex(state),
@@ -1620,9 +1624,10 @@ function updateSaveStatus() {
 }
 
 function updateSoundUI() {
-  dom.btnSound.classList.toggle('is-muted', !state.soundOn);
-  dom.btnSound.setAttribute('aria-label', state.soundOn ? 'Mute sound' : 'Turn sound on');
-  dom.btnSound.title = state.soundOn ? 'Sound on' : 'Sound off';
+  const audible = isAudioAudible(state);
+  dom.btnSound.classList.toggle('is-muted', !audible);
+  dom.btnSound.setAttribute('aria-label', audible ? 'Mute sound' : 'Turn sound on');
+  dom.btnSound.title = audible ? 'Sound on' : 'Sound off';
 }
 
 function updateAllUI() {
@@ -1663,12 +1668,63 @@ function renderBrand() {
   });
 }
 
-function toggleSound() {
+function toggleSoundEffects() {
   state.soundOn = !state.soundOn;
-  sound.setEnabled(state.soundOn);
+  sound.sync(state);
   updateSoundUI();
   if (state.soundOn) sound.ding();
   if (runtime.modal === 'settings') renderModal();
+  saveGame();
+}
+
+function toggleMusic() {
+  state.musicOn = !state.musicOn;
+  sound.sync(state);
+  updateSoundUI();
+  if (runtime.modal === 'settings') renderModal();
+  saveGame();
+}
+
+// Top-bar speaker button: mute both channels, or turn both back on.
+function toggleMasterSound() {
+  toggleMasterAudio(state);
+  sound.sync(state);
+  if (isAudioAudible(state)) {
+    sound.unlock();
+    sound.ding();
+  }
+  updateSoundUI();
+  if (runtime.modal === 'settings') renderModal();
+  saveGame();
+}
+
+function audioSliderTarget(event) {
+  const input = event.target && event.target.closest ? event.target.closest('input[data-volume]') : null;
+  if (!input) return null;
+  return { input, kind: input.dataset.volume === 'music' ? 'music' : 'sound' };
+}
+
+function handleAudioSliderInput(event) {
+  const target = audioSliderTarget(event);
+  if (!target) return;
+  const { input, kind } = target;
+  const fallback = kind === 'music' ? state.musicVolume : state.soundVolume;
+  const value = clampAudioVolume(input.value, fallback);
+  if (kind === 'music') state.musicVolume = value;
+  else state.soundVolume = value;
+  input.setAttribute('aria-valuetext', `${value}%`);
+  const output = dom.modal.querySelector(`#${kind}-volume-value`);
+  if (output) output.textContent = `${value}%`;
+  sound.sync(state);
+  updateSoundUI();
+  saveGame();
+}
+
+function handleAudioSliderChange(event) {
+  const target = audioSliderTarget(event);
+  if (!target) return;
+  sound.sync(state);
+  if (target.kind === 'sound') sound.click();
   saveGame();
 }
 
@@ -1929,12 +1985,30 @@ function settingsModalHtml() {
         <li><strong>Offline earnings.</strong> Up to ${OFFLINE_CAP_SECONDS / 3600} hours away earn crumbs at ${Math.round(OFFLINE_EFFICIENCY * 100)}% speed.</li>
       </ol>
     </section>
-    <section class="modal-section settings-row">
-      <div>
-        <h3 class="section-title">Sound</h3>
-        <p class="section-sub">Synthesized pecks, chimes and fanfares. No downloads needed.</p>
+    <section class="modal-section audio-settings">
+      <h3 class="section-title">Audio</h3>
+      <p class="section-sub">Real licensed music and sound effects. Music starts after your first tap or key press.</p>
+      <div class="audio-row">
+        <div class="audio-row-head">
+          <label class="audio-label" for="music-volume">Music</label>
+          <button type="button" class="btn audio-toggle ${state.musicOn ? 'btn-gold' : 'btn-ghost'}" data-action="toggle-music" aria-pressed="${state.musicOn ? 'true' : 'false'}">${state.musicOn ? 'Music: ON' : 'Music: OFF'}</button>
+        </div>
+        <div class="audio-slider-line">
+          <input type="range" id="music-volume" class="audio-slider" data-volume="music" min="0" max="100" step="5" value="${clampAudioVolume(state.musicVolume, AUDIO_DEFAULTS.musicVolume)}" aria-label="Music volume" aria-valuetext="${clampAudioVolume(state.musicVolume, AUDIO_DEFAULTS.musicVolume)}%">
+          <output id="music-volume-value" class="audio-value" for="music-volume">${clampAudioVolume(state.musicVolume, AUDIO_DEFAULTS.musicVolume)}%</output>
+        </div>
       </div>
-      <button type="button" class="btn ${state.soundOn ? 'btn-gold' : 'btn-ghost'}" data-action="toggle-sound">${state.soundOn ? 'Sound: ON' : 'Sound: OFF'}</button>
+      <div class="audio-row">
+        <div class="audio-row-head">
+          <label class="audio-label" for="sound-volume">Sound effects</label>
+          <button type="button" class="btn audio-toggle ${state.soundOn ? 'btn-gold' : 'btn-ghost'}" data-action="toggle-sound" aria-pressed="${state.soundOn ? 'true' : 'false'}">${state.soundOn ? 'Sound: ON' : 'Sound: OFF'}</button>
+        </div>
+        <div class="audio-slider-line">
+          <input type="range" id="sound-volume" class="audio-slider" data-volume="sound" min="0" max="100" step="5" value="${clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume)}" aria-label="Sound effects volume" aria-valuetext="${clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume)}%">
+          <output id="sound-volume-value" class="audio-value" for="sound-volume">${clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume)}%</output>
+        </div>
+      </div>
+      <p class="audio-credit">Music: &ldquo;Carefree&rdquo; by Kevin MacLeod (incompetech.com), CC BY 4.0. Sound effects from OpenGameArt (CC0). Full credits are in CREDITS.md.</p>
     </section>
     <section class="modal-section danger-zone">
       <h3 class="section-title">Danger zone</h3>
@@ -2004,7 +2078,12 @@ function handleModalAction(event) {
   }
 
   if (action === 'toggle-sound') {
-    toggleSound();
+    toggleSoundEffects();
+    return;
+  }
+
+  if (action === 'toggle-music') {
+    toggleMusic();
     return;
   }
 
@@ -2096,11 +2175,16 @@ function doMigrate() {
 }
 
 function resetAllProgress() {
-  const keepSound = state.soundOn;
+  const keepAudio = {
+    soundOn: state.soundOn,
+    musicOn: state.musicOn,
+    musicVolume: state.musicVolume,
+    soundVolume: state.soundVolume,
+  };
   clearSavedState(storage);
   const now = Date.now();
   state = createInitialState(now);
-  state.soundOn = keepSound;
+  Object.assign(state, keepAudio);
 
   window.clearTimeout(runtime.bannerTimer);
   runtime.stageIndex = 0;
@@ -2131,7 +2215,7 @@ function resetAllProgress() {
   dom.evolveBanner.hidden = true;
   dom.evolveBanner.innerHTML = '';
   dom.hint.classList.remove('is-hidden');
-  sound.setEnabled(state.soundOn);
+  sound.sync(state);
   updateSoundUI();
   updateBuyModeUI();
   renderBrand();
@@ -2234,6 +2318,7 @@ function exposeDebugApi() {
     migrateNow: doMigrate,
     reset: resetAllProgress,
     finishEvent,
+    getAudioStatus: () => sound.getStatus(),
   };
 }
 
@@ -2260,7 +2345,7 @@ function bindEvents() {
   dom.btnAchievements.addEventListener('click', () => openModal('achievements'));
   dom.btnMigration.addEventListener('click', () => openModal('migration'));
   dom.btnSettings.addEventListener('click', () => openModal('settings'));
-  dom.btnSound.addEventListener('click', toggleSound);
+  dom.btnSound.addEventListener('click', toggleMasterSound);
 
   dom.buyModes.querySelectorAll('.buy-mode').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2315,6 +2400,8 @@ function bindEvents() {
   });
 
   dom.modal.addEventListener('click', handleModalAction);
+  dom.modal.addEventListener('input', handleAudioSliderInput);
+  dom.modal.addEventListener('change', handleAudioSliderChange);
   dom.modal.addEventListener('keydown', trapModalFocus);
   dom.modalBackdrop.addEventListener('pointerdown', (event) => {
     if (event.target === dom.modalBackdrop) closeModal();
@@ -2324,7 +2411,15 @@ function bindEvents() {
     if (event.key === 'Escape' && runtime.modal) closeModal();
   });
 
-  document.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      // The master mute button handles unlock itself, so muting as the very first tap stays silent.
+      if (event.target && event.target.closest && event.target.closest('#btn-sound')) return;
+      sound.unlock();
+    },
+    { passive: true }
+  );
   document.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('pagehide', () => saveGame());
 }

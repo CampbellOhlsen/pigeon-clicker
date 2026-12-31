@@ -8,5 +8,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2020',
+    // Always ship audio and fonts as separate files, never inlined as data URLs.
+    assetsInlineLimit: 0,
   },
 });

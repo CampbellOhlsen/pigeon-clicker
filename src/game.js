@@ -8,6 +8,9 @@ export const MAX_UPGRADE_LEVEL = 3000;
 export const MAX_GAME_VALUE = 1e150;
 export const MAX_SAVE_LENGTH = 64 * 1024;
 
+// Saved audio preferences. Volumes are whole percentages from 0 to 100.
+export const AUDIO_DEFAULTS = Object.freeze({ musicVolume: 60, soundVolume: 80 });
+
 export const OFFLINE_CAP_SECONDS = 8 * 60 * 60;
 export const OFFLINE_EFFICIENCY = 0.5;
 
@@ -405,6 +408,43 @@ function nonNegative(value, fallback = 0) {
   return Math.min(MAX_GAME_VALUE, Math.max(0, finiteNumber(value, fallback)));
 }
 
+/** Clamp an audio volume to a whole percentage from 0 to 100. */
+export function clampAudioVolume(value, fallback = 50) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+/** Music gain from 0 to 1, after mute and volume rules. */
+export function getMusicGain(state) {
+  const on = state.musicOn === undefined ? state.soundOn !== false : state.musicOn !== false;
+  return on ? clampAudioVolume(state.musicVolume, AUDIO_DEFAULTS.musicVolume) / 100 : 0;
+}
+
+/** Sound effect gain from 0 to 1, after mute and volume rules. */
+export function getSoundGain(state) {
+  return state.soundOn !== false ? clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume) / 100 : 0;
+}
+
+/** True when at least one audio channel can be heard. */
+export function isAudioAudible(state) {
+  return getMusicGain(state) > 0 || getSoundGain(state) > 0;
+}
+
+/** Top-bar mute button: mute both channels, or turn both back on. */
+export function toggleMasterAudio(state) {
+  if (isAudioAudible(state)) {
+    state.soundOn = false;
+    state.musicOn = false;
+    return state;
+  }
+  state.soundOn = true;
+  state.musicOn = true;
+  if (clampAudioVolume(state.musicVolume, AUDIO_DEFAULTS.musicVolume) === 0) state.musicVolume = AUDIO_DEFAULTS.musicVolume;
+  if (clampAudioVolume(state.soundVolume, AUDIO_DEFAULTS.soundVolume) === 0) state.soundVolume = AUDIO_DEFAULTS.soundVolume;
+  return state;
+}
+
 export function createInitialState(now = Date.now()) {
   return {
     version: SAVE_VERSION,
@@ -421,6 +461,9 @@ export function createInitialState(now = Date.now()) {
     unlockedAt: {},
     activeCosmetic: null,
     soundOn: true,
+    musicOn: true,
+    musicVolume: AUDIO_DEFAULTS.musicVolume,
+    soundVolume: AUDIO_DEFAULTS.soundVolume,
     buyMode: 1,
     stats: {
       totalTime: 0,
@@ -808,6 +851,10 @@ export function normalizeState(raw, now = Date.now()) {
   }
 
   state.soundOn = source.soundOn !== false;
+  // Older saves only had soundOn as a master mute, so keep music muted for them.
+  state.musicOn = typeof source.musicOn === 'boolean' ? source.musicOn : state.soundOn;
+  state.musicVolume = clampAudioVolume(source.musicVolume, AUDIO_DEFAULTS.musicVolume);
+  state.soundVolume = clampAudioVolume(source.soundVolume, AUDIO_DEFAULTS.soundVolume);
   if (source.buyMode === 10 || source.buyMode === 'max' || source.buyMode === 1) state.buyMode = source.buyMode;
 
   if (isPlainObject(source.stats)) {

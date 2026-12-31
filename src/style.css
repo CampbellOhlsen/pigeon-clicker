@@ -2734,25 +2734,81 @@ canvas:focus-visible {
   color: var(--cream);
 }
 
-.settings-row {
+.audio-settings .section-sub {
+  margin-bottom: 8px;
+}
+
+.audio-row {
+  padding: 10px 0 2px;
+}
+
+.audio-row + .audio-row {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 2px dashed #453b68;
+}
+
+.audio-row-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
+  margin-bottom: 4px;
 }
 
-.settings-row .section-title {
-  margin-bottom: 2px;
+.audio-label {
+  font-family: var(--pixel);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--cream);
 }
 
-.settings-row .section-sub {
-  margin-bottom: 0;
-}
-
-.settings-row .btn {
+.audio-toggle {
   flex-shrink: 0;
+  min-height: 44px;
   padding: 8px 12px;
   font-size: 15px;
+}
+
+.audio-slider-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.audio-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: #ffc832;
+  cursor: pointer;
+}
+
+.audio-slider:focus-visible {
+  outline: 2px solid var(--gold-l);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.audio-value {
+  flex: 0 0 auto;
+  min-width: 46px;
+  text-align: right;
+  font-family: var(--pixel);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--gold-l);
+}
+
+.audio-credit {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 2px dashed #453b68;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #9d8fbc;
 }
 
 .danger-zone {
@@ -3568,13 +3624,12 @@ canvas:focus-visible {
     font-size: 14px;
   }
 
-  .settings-row {
-    flex-direction: column;
-    align-items: stretch;
+  .audio-row-head {
+    gap: 8px;
   }
 
-  .settings-row .btn {
-    width: 100%;
+  .audio-credit {
+    font-size: 10.5px;
   }
 
   .gull-instruction {

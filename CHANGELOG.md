@@ -2,6 +2,32 @@
 
 All notable changes to PIGEON CLICKER are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Licensed Audio (2026-12-31)
+
+### Added
+
+- Real, licensed audio in `assets/audio/`: looping music `music-carefree.ogg` ("Carefree" by Kevin MacLeod, CC BY 4.0) and ten OGG sound effects under 60 KB: `sfx-peck.ogg`, `sfx-buy.ogg`, `sfx-event.ogg`, `sfx-golden.ogg`, `sfx-win.ogg`, `sfx-lose.ogg`, `sfx-evolution.ogg`, `sfx-achievement.ogg`, `sfx-migrate.ogg` and `sfx-click.ogg` (all CC0, from OpenGameArt creators).
+- `CREDITS.md` with every track and sound, its author, licence, source page and format changes, plus the existing font credits.
+- Settings → Audio with separate Music and Sound effects mute buttons (`aria-pressed`) and 0–100% volume sliders. Toggle and slider targets are at least 44 px tall. Choices apply immediately and are saved.
+- Save fields `musicOn`, `musicVolume` and `soundVolume` alongside the existing `soundOn`. Old saves get defaults; an old save with `soundOn: false` keeps music muted. Reset all progress keeps all audio settings.
+- `tests/audio.test.js`: 7 tests for audio defaults in saves, save/load round-trips, old-save compatibility, clamped hostile values, channel gains, zero-volume mute and master mute/unmute.
+
+### Changed
+
+- `src/audio.js` no longer synthesizes sound with WebAudio. It plays the licensed OGG files through pooled `Audio` voices and one looping music element, with no audio before the first user interaction. Music starts on the first peck or tap.
+- The top-bar speaker button now mutes or unmutes both channels together; the Settings "Sound" button keeps its `data-action="toggle-sound"` and now mutes sound effects only, with `data-action="toggle-music"` for music.
+- Load-failure fallback: a missing or broken sound effect falls back to `sfx-click.ogg`; failed music stays silent. Playback errors are caught and never block play.
+- `vite.config.js` sets `assetsInlineLimit: 0` so audio and fonts are always served as separate files.
+- Bread Truck taps reuse the peck sound at varied rates; seagull shoo, error and old-lady claim reuse the click and golden files at different rates.
+- Updated `README.md` and `AGENTS.md` for the audio engine, credits, settings and test count (63 tests).
+
+### Checks
+
+- `npm test`: 63 tests pass.
+- `npm run build`: passes and emits 11 separate `.ogg` assets (music 1,257,116 bytes; every sound effect under 60,000 bytes).
+- Live production build `index-C1mQniy-.js` at 1440x900, 390x844, 844x390 and 320x568: silent before the first gesture; music starts on the first peck and loops; peck, buy, event appear, golden crumb, win, lose, evolution, achievement, Migration and soft click each play their real file (all 11 audio files served with HTTP 200/206 and `audio/ogg`); volume sliders and mutes work, save and restore; audio controls are 44 px and labelled; no horizontal overflow; zero console errors and zero failed requests.
+- Fallback check with the music and buy files blocked: the game stayed playable, music stayed silent, the buy sound fell back to the soft click, and there were zero page errors.
+
 ## [Unreleased] — Audit Round 1 (2026-12-31)
 
 ### Fixed
